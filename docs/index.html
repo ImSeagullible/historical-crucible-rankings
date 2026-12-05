@@ -64,7 +64,13 @@ a { color: var(--title); }
 .hero .subtitle { color: #c9bea6; margin-top: 6px; opacity: .85; }
 .hero .axe { position: absolute; right: 10px; top: 50%; width: 11rem; transform: translateY(-50%) rotate(8deg);
   opacity: .18; pointer-events: none; }
-@media (max-width: 640px) { .hero .crest { width: 64px; } .hero h1 { font-size: 1.7rem; } .hero .axe { display: none; } }
+.hero .notice { color: #e8d3a0; margin-top: 8px; font-size: .95rem; }
+.hero .notice + .subtitle { margin-top: 2px; }
+.disc-btn { position: absolute; top: 6px; right: 4px; z-index: 1; font-size: .82rem; }
+#disc { width: min(34rem, calc(100vw - 24px)); }
+.disc-text { margin: 0; line-height: 1.6; overflow-wrap: anywhere; }
+@media (max-width: 640px) { .hero .crest { width: 64px; } .hero h1 { font-size: 1.7rem; } .hero .axe { display: none; }
+  .hero { padding-top: 2.6rem; } }
 
 /* ── Capsule buttons ──────────────────────────────────────────── */
 .pills { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
@@ -218,9 +224,11 @@ h3.sub { margin: 0; font: 400 1.05rem 'Oswald', sans-serif; color: var(--title);
     <img class="crest" src="assets/ui/crest.png" alt="">
     <div>
       <h1>Historical Crucible Rankings</h1>
+      <div class="notice">This page is automatically updated. If you notice anything that looks odd, ping Seagullible on Discord.</div>
       <div class="subtitle">Daily snapshots and final standings of the Crucible of the Unbroken</div>
     </div>
     <img class="axe" src="assets/ui/axe.png" alt="">
+    <button class="pill disc-btn" id="disc-open" type="button">Slop disclosure</button>
   </header>
 
   <div class="pills seasons" id="seasons" role="tablist" aria-label="Season"></div>
@@ -241,6 +249,15 @@ h3.sub { margin: 0; font: 400 1.05rem 'Oswald', sans-serif; color: var(--title);
     </table></div>
   </main>
 </div>
+
+<dialog id="disc" aria-labelledby="disc-title">
+  <div class="window paper">
+    <div class="dlg-head"><div><h2 id="disc-title">Slop disclosure</h2></div>
+      <button class="close" onclick="this.closest('dialog').close()" aria-label="Close" autofocus>×</button></div>
+    <p class="disc-text">This has been done primarily via Claude Code. I won't try to pretend it's not - If you would like to fork this using the data and do something yourself, the data is available on the repo here:
+      <a href="https://github.com/ImSeagullible/historical-crucible-rankings/" target="_blank" rel="noopener">https://github.com/ImSeagullible/historical-crucible-rankings/</a></p>
+  </div>
+</dialog>
 
 <dialog id="dlg">
   <div class="window paper">
@@ -313,6 +330,9 @@ async function api(path) {
   }
 }
 const dlg = $("#dlg");
+const disc = $("#disc");
+$("#disc-open").onclick = () => disc.showModal();
+disc.addEventListener("click", e => { if (e.target === disc) disc.close(); });  // click outside closes
 dlg.addEventListener("close", () => { openKey = null; writeHash(); });
 
 let ov = null;                                   // /api/overview
@@ -388,9 +408,7 @@ async function selectSeason(season, region, view) {
 
   const tabs = (hasFinals ? [{region: "all", label: "All regions"}] : []).concat(ov.regions);
   $("#tabs").innerHTML = tabs.map(t => {
-    const n = t.region === "all" ? snapsOf(season).filter(s => s.kind === "final").length : snapsOf(season, t.region).filter(s => s.kind === "daily").length;
-    const note = t.region === "all" ? `${n} regions` : `${n}d`;
-    return `<button class="pill" role="tab" data-r="${t.region}">${esc(t.label)}<small>${note}</small></button>`;
+    return `<button class="pill" role="tab" data-r="${t.region}">${esc(t.label)}</button>`;
   }).join("");
   $("#tabs").onclick = e => { const b = e.target.closest("[data-r]"); if (b) selectRegion(b.dataset.r); };
 
