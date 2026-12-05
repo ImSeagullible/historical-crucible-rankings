@@ -1,0 +1,8 @@
+# scraper state and local-only files (keep the database out of git history)
+data/crucible.db
+data/*.backup*.db
+data/raw/
+data/avatars/
+data/scrape.log
+__pycache__/
+*.part

@@ -1,0 +1,638 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Historical Crucible Rankings</title>
+<link rel="icon" href="assets/ui/job-bst.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500&family=Noto+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* Beastmaster window styling, matching the BST reference site (assets extracted from the game UI). */
+:root {
+  --paper: #ddd7ca; --paper-dark: #cdc3ae; --paper-edge: #a3957b;
+  --ink: #3f3326; --ink-soft: #6c5d4c; --ink-faint: #978873;
+  --title: #86652a; --gold-line: #b8923e; --select: #e9d2a8;
+  --up: #3d7a2b; --down: #b3352b; --new: #2f6390;
+  --row-a: rgba(255, 255, 255, .22); --row-b: rgba(120, 100, 70, .07);
+  --frame-scale: 0.45;
+}
+html { font-size: 16px; }
+@media (min-width: 1600px) { html { font-size: 18px; } :root { --frame-scale: 0.5; } }
+@media (min-width: 2200px) { html { font-size: 20px; } :root { --frame-scale: 0.56; } }
+*, *::before, *::after { box-sizing: border-box; }
+body {
+  margin: 0; color: var(--ink); min-height: 100vh;
+  font: 1rem/1.5 'Noto Sans', 'Segoe UI', 'Noto Sans CJK JP', 'Malgun Gothic', 'Microsoft YaHei', sans-serif;
+  background:
+    radial-gradient(ellipse 80% 60% at 15% 0%, rgba(98, 120, 70, .55), transparent 70%),
+    radial-gradient(ellipse 70% 60% at 100% 100%, rgba(92, 66, 40, .6), transparent 70%),
+    radial-gradient(ellipse 50% 40% at 70% 30%, rgba(60, 80, 50, .35), transparent 70%),
+    #1e241b;
+  background-attachment: fixed;
+}
+a { color: var(--title); }
+.wrap { max-width: 76rem; margin: 0 auto; padding: 1.2rem 16px 3rem; }
+
+/* ── In-game window frames (9-slice) ─────────────────────────── */
+.window {
+  position: relative;
+  border: 0 solid transparent;
+  border-image-source: url(assets/ui/window-hud.png);
+  border-image-slice: 274 290 270 288 fill;
+  border-image-width: calc(274px * var(--frame-scale)) calc(290px * var(--frame-scale))
+                      calc(270px * var(--frame-scale)) calc(288px * var(--frame-scale));
+  border-image-repeat: stretch;
+  padding: 1.9rem 2.2rem 2.2rem;
+  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, .45));
+}
+.window.paper {
+  border-image-source: url(assets/ui/window-shop.png);
+  border-image-slice: 228 248 220 248 fill;
+  border-image-width: calc(228px * var(--frame-scale)) calc(248px * var(--frame-scale))
+                      calc(220px * var(--frame-scale)) calc(248px * var(--frame-scale));
+  padding: 1.5rem 1.7rem 1.7rem;
+}
+@media (max-width: 640px) { .window { padding: 28px 26px 30px; } .window.paper { padding: 22px 22px 24px; } }
+
+/* ── Hero ─────────────────────────────────────────────────────── */
+.hero { position: relative; display: flex; align-items: center; gap: 22px; padding: 6px 4px 18px; overflow: hidden; }
+.hero .crest { width: 6.5rem; height: auto; flex-shrink: 0; filter: drop-shadow(0 3px 8px rgba(0,0,0,.5)); }
+.hero h1 { margin: 0; font: 500 2.4rem/1 'Oswald', sans-serif; letter-spacing: .02em; color: #e8d3a0;
+  text-shadow: 0 2px 6px rgba(0,0,0,.6); }
+.hero .subtitle { color: #c9bea6; margin-top: 6px; opacity: .85; }
+.hero .axe { position: absolute; right: 10px; top: 50%; width: 11rem; transform: translateY(-50%) rotate(8deg);
+  opacity: .18; pointer-events: none; }
+@media (max-width: 640px) { .hero .crest { width: 64px; } .hero h1 { font-size: 1.7rem; } .hero .axe { display: none; } }
+
+/* ── Capsule buttons ──────────────────────────────────────────── */
+.pills { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.pill {
+  display: inline-flex; align-items: center; gap: .45rem; cursor: pointer;
+  font: 500 .92rem 'Noto Sans', sans-serif; color: #f4ecdc; white-space: nowrap;
+  padding: .3rem 1.05rem .35rem; border-radius: 999px; border: 1px solid #3a2f25;
+  background: linear-gradient(#8b7967, #5f5042 55%, #54463a);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.28), 0 1px 2px rgba(0,0,0,.35);
+  text-shadow: 0 1px 1px rgba(0,0,0,.5);
+}
+.pill:hover { filter: brightness(1.08); }
+.pill small { opacity: .75; font-weight: 400; }
+.pill[aria-selected="true"] {
+  color: #3a2808; text-shadow: 0 1px 0 rgba(255,245,200,.6); border-color: #8a6420;
+  background: linear-gradient(#fff0b8, #e9c469 45%, #c7962f);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.7), 0 1px 3px rgba(0,0,0,.4);
+}
+.pill:disabled { opacity: .6; cursor: default; filter: none; }
+.seasons { margin: 0 4px 1rem; }
+.seasons .pill { font-family: 'Oswald', sans-serif; font-size: 1.1rem; letter-spacing: .02em; padding: .35rem 1.3rem .4rem; }
+.seasons .pill .status { font: 400 .74rem 'Noto Sans', sans-serif; opacity: .85; }
+
+/* ── Window contents ──────────────────────────────────────────── */
+.win-title {
+  display: flex; flex-wrap: wrap; align-items: flex-end; gap: .4rem 1rem;
+  font: 400 1.85rem/1.15 'Oswald', sans-serif; color: var(--title);
+  padding: 0 2px 6px; margin: 0 0 4px; text-shadow: 0 1px 0 rgba(255,255,255,.55);
+  border-bottom: 2px solid transparent;
+  border-image: linear-gradient(90deg, var(--gold-line), rgba(184,146,62,.5) 70%, rgba(184,146,62,0)) 1;
+}
+.win-sub { color: var(--ink-soft); margin: 0 0 .9rem; font-size: .92rem; }
+#tabs { margin-bottom: .8rem; }
+.bar { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; margin: 0 0 .6rem; }
+select, input[type=search] {
+  font: inherit; font-size: .92rem; color: var(--ink); border-radius: 6px; padding: .35rem .65rem;
+  border: 1px solid var(--paper-edge); background: rgba(255,255,255,.45);
+  box-shadow: inset 0 1px 2px rgba(80,60,30,.18);
+}
+select { appearance: none; padding-right: 2rem; cursor: pointer;
+  background: rgba(255,255,255,.45) url(assets/ui/chevron.png) right .6rem center / .9rem auto no-repeat; }
+select:disabled { cursor: default; opacity: .85; }
+input[type=search] { flex: 1; min-width: 12rem; }
+input::placeholder { color: var(--ink-faint); }
+.meta { color: var(--ink-soft); font-size: .86rem; margin: 2px 2px .6rem; }
+.badge { display: inline-block; font: 600 .68rem 'Noto Sans', sans-serif; letter-spacing: .06em; vertical-align: 1px;
+  padding: 1px 8px; border-radius: 999px; color: #3a2808; border: 1px solid #8a6420;
+  background: linear-gradient(#fff0b8, #e9c469 45%, #c7962f); }
+.dim { color: var(--ink-faint); }
+.up { color: var(--up); font-weight: 600; } .down { color: var(--down); font-weight: 600; }
+.new { color: var(--new); font-weight: 700; font-size: .72rem; letter-spacing: .04em; }
+
+/* ── Tables (Board Layout rows) ───────────────────────────────── */
+.scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: separate; border-spacing: 0; }
+th, td { padding: .4rem .65rem; text-align: left; white-space: nowrap; }
+thead tr { background: linear-gradient(90deg, #8f7a60, #a8957a 55%, #b9a78c); }
+thead th {
+  font: 600 .74rem 'Noto Sans', sans-serif; letter-spacing: .05em; text-transform: uppercase; color: #fff;
+  text-shadow: 0 1px 1px rgba(60,40,20,.7); padding: .3rem .65rem;
+}
+thead th:first-child { border-radius: 4px 0 0 4px; }
+thead th:last-child { border-radius: 0 4px 4px 0; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+tbody tr:nth-child(odd) td { background: var(--row-a); }
+tbody tr:nth-child(even) td { background: var(--row-b); }
+tbody td { border-bottom: 1px solid rgba(163,149,123,.35); }
+tbody tr[data-k] { cursor: pointer; }
+tbody tr[data-k]:hover td { background: var(--select); }
+.empty { padding: 34px 12px; text-align: center; color: var(--ink-soft); white-space: normal; }
+
+/* leaderboard rows, after the official ranking board */
+.board td { padding-top: .45rem; padding-bottom: .45rem; }
+.board .fit { width: 1%; }
+.board td.rank { font: 500 1.9rem/1 'Oswald', sans-serif; color: var(--ink); text-align: center; width: 1%; min-width: 3.6rem; }
+.board td.rank .coin { display: block; width: 2.6rem; height: 2.6rem; margin: 0 auto; position: relative;
+  background: url(assets/ui/coin.png) center / contain no-repeat; filter: drop-shadow(0 2px 2px rgba(0,0,0,.35)); }
+.board td.rank .coin span { position: absolute; inset: 0; display: grid; place-items: center;
+  font-size: 1.15rem; color: #fff7dc; text-shadow: 0 1px 2px #3a2400, 0 0 6px #3a2400; }
+.board tr.r2 td.rank .coin { filter: grayscale(1) brightness(1.25) drop-shadow(0 2px 2px rgba(0,0,0,.35)); }
+.board tr.r3 td.rank .coin { filter: sepia(.6) hue-rotate(-18deg) saturate(1.6) brightness(.85) drop-shadow(0 2px 2px rgba(0,0,0,.35)); }
+.who { display: flex; align-items: center; gap: .8rem; min-width: 14rem; }
+.who .name { font: 500 1.2rem/1.15 'Oswald', sans-serif; letter-spacing: .01em; color: var(--ink); text-decoration: none; }
+a.name:hover { color: var(--title); text-decoration: underline; }
+.who .world { display: block; font-size: .8rem; color: var(--title); }
+.who .world .dc { color: var(--ink-faint); }
+.board td.score { font: 500 1.25rem 'Oswald', sans-serif; }
+.board td .when { display: block; font-size: .74rem; color: var(--ink-faint); font-family: 'Noto Sans', sans-serif; }
+.regtag { display: inline-block; font: 600 .7rem 'Noto Sans', sans-serif; letter-spacing: .05em; padding: 1px 7px;
+  border-radius: 4px; background: rgba(134,101,42,.16); color: var(--title); }
+
+/* headshots in a ring frame */
+.face { position: relative; display: inline-block; vertical-align: middle; flex-shrink: 0; width: 3.3rem; height: 3.3rem; }
+.face > img, .face > i { position: absolute; inset: 10.5%; width: 79%; height: 79%;
+  border-radius: 50%; object-fit: cover; background: #4a5a3c; display: block; }
+.face > i { background-repeat: no-repeat; }
+.face::after { content: ""; position: absolute; inset: 0; background: url(assets/ui/node-ring.png) center / contain no-repeat;
+  filter: sepia(.7) saturate(1.4) brightness(1.05); }
+.face.lg { width: 5.5rem; height: 5.5rem; }
+.face.sm { width: 2.3rem; height: 2.3rem; }
+
+/* ── Player dialog ────────────────────────────────────────────── */
+dialog { border: 0; background: transparent; color: var(--ink); padding: 0; overflow: visible;
+  width: min(54rem, calc(100vw - 24px)); max-height: calc(100vh - 32px); }
+dialog::backdrop { background: rgba(10, 14, 8, .66); }
+dialog .window { max-height: calc(100vh - 32px); overflow-y: auto; }
+.dlg-head { display: flex; align-items: center; gap: 1rem; margin-bottom: .6rem; }
+.dlg-head h2 { margin: 0; font: 500 1.9rem/1.1 'Oswald', sans-serif; color: var(--title); text-shadow: 0 1px 0 rgba(255,255,255,.55); }
+.dlg-head .dim { color: var(--ink-soft); font-size: .86rem; }
+.dlg-head > div { flex: 1; min-width: 0; }
+.close { align-self: flex-start; border: 0; background: none; color: var(--ink-soft); font-size: 1.7rem; cursor: pointer; line-height: 1; }
+.close:hover { color: var(--down); }
+.close:focus:not(:focus-visible) { outline: none; }
+#p-face { display: flex; }
+h3.sub { margin: 0; font: 400 1.05rem 'Oswald', sans-serif; color: var(--title); letter-spacing: .01em; }
+.charts { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 12px 0 14px; }
+@media (max-width: 640px) { .charts { grid-template-columns: 1fr; } .dlg-head .face.lg { width: 60px; height: 60px; } }
+.chart { background: rgba(255,255,255,.28); border: 1px solid rgba(163,149,123,.6); border-radius: 6px; padding: 8px 10px; }
+.chart svg { width: 100%; height: 9rem; display: block; }
+.chart .axis { fill: var(--ink-soft); font-size: 10px; }
+.chart .grid { stroke: rgba(163,149,123,.55); }
+.chart .line { fill: none; stroke: var(--title); stroke-width: 2; }
+.chart .dot { fill: var(--title); }
+.chart .dot.final { fill: #e9c469; stroke: #8a6420; stroke-width: 1.5; }
+
+/* score breakdown, styled like the in-game "Board Layout" panel */
+.bd { background: linear-gradient(#d3c9b4, #c9bea6); border: 1px solid #a8997d; border-radius: 6px;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.45); margin: 4px 0 14px; overflow: hidden; }
+.bd-head h3 { margin: 0; font: 600 .8rem 'Noto Sans', sans-serif; color: #fff; letter-spacing: .03em;
+  text-shadow: 0 1px 1px rgba(60,40,20,.7); padding: 2px 40px 2px 12px; margin-left: -12px;
+  background: url(assets/ui/row-header.png) left center / 100% 100% no-repeat; }
+.bd-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; padding: 8px 12px 6px; }
+.bd-tools { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; font-size: .88rem; }
+.bd-tools select { padding-top: 3px; padding-bottom: 3px; font-size: .82rem; }
+.btn { font: 500 .85rem 'Noto Sans', sans-serif; color: #f4ecdc; cursor: pointer; padding: .2rem .9rem .25rem;
+  border-radius: 999px; border: 1px solid #3a2f25; background: linear-gradient(#8b7967, #5f5042 55%, #54463a);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.28), 0 1px 2px rgba(0,0,0,.35); text-shadow: 0 1px 1px rgba(0,0,0,.5); }
+.btn:disabled { opacity: .6; cursor: default; }
+.bd-score { display: flex; gap: 18px; flex-wrap: wrap; align-items: baseline; padding: 0 12px 8px; }
+.bd-score b { font: 500 1.8rem 'Oswald', sans-serif; color: var(--title); font-variant-numeric: tabular-nums; }
+.bd table td.best { font-weight: 700; color: #2e241a; }
+.bd tfoot td { font-weight: 700; background: rgba(134,101,42,.12); }
+.bd-note { padding: 8px 12px 10px; color: var(--ink-soft); font-size: .82rem; white-space: normal; }
+#results { margin-bottom: 14px; }
+#results .scroll { border: 1px solid rgba(163,149,123,.6); border-radius: 6px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="hero">
+    <img class="crest" src="assets/ui/crest.png" alt="">
+    <div>
+      <h1>Historical Crucible Rankings</h1>
+      <div class="subtitle">Daily snapshots and final standings of the Crucible of the Unbroken</div>
+    </div>
+    <img class="axe" src="assets/ui/axe.png" alt="">
+  </header>
+
+  <div class="pills seasons" id="seasons" role="tablist" aria-label="Season"></div>
+
+  <main class="window">
+    <div id="banner"></div>
+    <div class="pills" id="tabs" role="tablist" aria-label="Region"></div>
+    <div class="bar">
+      <select id="view" aria-label="Standings"></select>
+      <input type="search" id="filter" placeholder="Filter this list by name or world…">
+      <input type="search" id="search" placeholder="Search every season &amp; region…">
+    </div>
+    <div id="results"></div>
+    <div class="meta" id="meta"></div>
+    <div class="scroll"><table class="board">
+      <thead id="head"></thead>
+      <tbody id="rows"><tr><td class="empty">Loading…</td></tr></tbody>
+    </table></div>
+  </main>
+</div>
+
+<dialog id="dlg">
+  <div class="window paper">
+    <div class="dlg-head"><span id="p-face"></span><div><h2 id="p-name"></h2><div class="dim" id="p-sub"></div></div>
+      <button class="close" onclick="dlg.close()" aria-label="Close" autofocus>×</button></div>
+    <div class="bd" id="bd"></div>
+    <div class="charts">
+      <div class="chart"><h3 class="sub" id="c-rank-t">Rank</h3><svg id="c-rank"></svg></div>
+      <div class="chart"><h3 class="sub" id="c-score-t">Score</h3><svg id="c-score"></svg></div>
+    </div>
+    <div class="scroll"><table>
+      <thead><tr><th>Season</th><th>Ranking date</th><th>Region</th><th class="num">Rank</th><th class="num">Score</th><th>Score recorded</th></tr></thead>
+      <tbody id="p-rows"></tbody>
+    </table></div>
+  </div>
+</dialog>
+
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt = n => n == null ? "—" : Number(n).toLocaleString();
+const fmtTime = iso => iso ? new Date(iso).toLocaleString(undefined, {year:"numeric", month:"short", day:"numeric", hour:"2-digit", minute:"2-digit"}) : "—";
+const fmtDay = iso => iso ? new Date(iso).toLocaleString(undefined, {weekday:"short", month:"short", day:"numeric", year:"numeric", hour:"numeric", minute:"2-digit"}) : "?";
+// Static build: every route the live server answered is a pre-built data file under api/.
+// Each "x.json" is published as "x.js", which stores its data in window.__crucible["x"]. Loading it with a
+// <script> tag (instead of fetch) means the site also works when index.html is opened straight from disk.
+const jsonCache = new Map();
+const getJSON = url => {
+  const key = url.replace(/\.json$/, "");
+  if (!jsonCache.has(key)) jsonCache.set(key, new Promise((resolve, reject) => {
+    const el = document.createElement("script");
+    el.src = key + ".js";
+    el.onload = () => {
+      const store = window.__crucible || {}, data = store[key];
+      delete store[key];
+      el.remove();
+      data === undefined ? reject(new Error(`${key}: no data`)) : resolve(data);
+    };
+    el.onerror = () => { el.remove(); jsonCache.delete(key); reject(new Error(`${key}: failed to load`)); };
+    document.head.appendChild(el);
+  }));
+  return jsonCache.get(key);
+};
+function shardOf(key, n) {                       // FNV-1a over UTF-8, same as build.py
+  let h = 0x811c9dc5;
+  for (const b of new TextEncoder().encode(key)) { h ^= b; h = Math.imul(h, 0x01000193) >>> 0; }
+  return h % n;
+}
+async function api(path) {
+  const u = new URL(path, "http://x"), q = u.searchParams;
+  switch (u.pathname) {
+    case "/api/overview": return getJSON("api/overview.json");
+    case "/api/snapshot": return getJSON(`api/snapshots/${Number(q.get("id"))}.json`);
+    case "/api/final": return getJSON(`api/final/${Number(q.get("season"))}.json`);
+    case "/api/search": {
+      const term = (q.get("q") || "").toLowerCase();
+      return (await getJSON("api/search.json")).filter(p => (p.name || "").toLowerCase().includes(term)).slice(0, 100);
+    }
+    case "/api/player": {
+      const key = q.get("key"), {shards} = await getJSON("api/overview.json");
+      const shard = await getJSON(`api/players/${shardOf(key, shards.players)}.json`).catch(() => ({}));
+      return {player_key: key, history: shard[key] || []};
+    }
+    case "/api/breakdowns": {
+      const id = q.get("id"), {shards} = await getJSON("api/overview.json");
+      const shard = await getJSON(`api/breakdowns/${shardOf(id, shards.breakdowns)}.json`).catch(() => ({}));
+      return shard[id] || {breakdowns: [], miss: null};
+    }
+    default: return getJSON(u.pathname.slice(1)); // e.g. avatars/kr/icons.json
+  }
+}
+const dlg = $("#dlg");
+dlg.addEventListener("close", () => { openKey = null; writeHash(); });
+
+let ov = null;                                   // /api/overview
+let krIcons = null;                              // KR portrait sprite offsets (data/avatars/kr/icons.json)
+
+// Round headshot in a ring frame. Lodestone faces and CN portraits are served from the local capture
+// (falling back to the live image if it hasn't been downloaded yet); KR uses its official portrait sprite.
+function face(region, avatar, size = "md") {
+  const cls = `face ${size === "md" ? "" : size}`;
+  if (avatar && avatar.startsWith("http")) {
+    const file = avatar.split("?")[0].split("/").pop();
+    return `<span class="${cls}"><img loading="lazy" alt="" src="avatars/ls/${encodeURIComponent(file)}" onerror="this.onerror=null;this.src='${esc(avatar)}'"></span>`;
+  }
+  if (region === "cn" && /^\d+-\d+-\d+$/.test(avatar || ""))
+    return `<span class="${cls}"><img loading="lazy" alt="" src="avatars/cn/${avatar}.jpg"></span>`;
+  if (region === "kr" && krIcons) {
+    const pos = krIcons.icons[avatar];
+    if (!pos) return `<span class="${cls}"><img loading="lazy" alt="" src="avatars/kr/no_char.png"></span>`;
+    // 64px tiles in a w x h sprite, as percentages so the crop scales with the face size
+    const [w, h] = krIcons.size, pct = (off, total) => total > 64 ? (-off / (total - 64)) * 100 : 0;
+    return `<span class="${cls}"><i style="background-image:url(avatars/kr/char.png);background-size:${w / 64 * 100}% ${h / 64 * 100}%;background-position:${pct(pos[0], w)}% ${pct(pos[1], h)}%"></i></span>`;
+  }
+  return `<span class="${cls}"><i style="background:#4a5a3c url(assets/ui/paw.png) center / 58% no-repeat"></i></span>`;
+}
+let state = {season: null, region: null, view: null};
+let entries = [], viewKind = "daily", allRegions = false, hasPrev = false;
+
+const regionLabel = r => ov.regions.find(x => x.region === r)?.label ?? r;
+const snapsOf = (season, region) => ov.snapshots.filter(s => s.season === season && (!region || s.region === region));
+const finalOf = (season, region) => snapsOf(season, region).find(s => s.kind === "final");
+
+function readHash() {
+  const p = new URLSearchParams(location.hash.slice(1));
+  return {season: p.has("s") ? Number(p.get("s")) : null, region: p.get("r"), view: p.get("v"), player: p.get("p")};
+}
+function writeHash() {
+  history.replaceState(null, "", `#s=${state.season}&r=${state.region}` + (state.view ? `&v=${state.view}` : "")
+    + (dlg.open && openKey ? `&p=${encodeURIComponent(openKey)}` : ""));
+}
+let openKey = null;
+
+async function init() {
+  [ov, krIcons] = await Promise.all([api("/api/overview"), api("avatars/kr/icons.json").catch(() => null)]);
+  if (ov.built_at) $(".hero .subtitle").textContent += ` · data updated ${fmtTime(ov.built_at)}`;
+  const h = readHash();
+  const withData = ov.seasons.filter(s => snapsOf(s.season).length);
+  const season = ov.seasons.some(s => s.season === h.season) ? h.season : (withData[0] ?? ov.seasons[0])?.season;
+  $("#seasons").innerHTML = ov.seasons.map(s => {
+    const status = s.status === "final" ? "Final" : s.status === "upcoming" ? `Starts ${new Date(s.start_utc).toLocaleDateString(undefined, {month: "short", day: "numeric"})}` : "Live";
+    return `<button class="pill" role="tab" data-s="${s.season}">Season ${s.season ?? "?"}<span class="status">${status}</span></button>`;
+  }).join("");
+  $("#seasons").onclick = e => { const b = e.target.closest("[data-s]"); if (b) selectSeason(Number(b.dataset.s)); };
+  if (season == null) { $("#rows").innerHTML = `<tr><td class="empty">No data yet. Run <code>python crucible.py scrape</code>.</td></tr>`; return; }
+  await selectSeason(season, h.region, h.view);
+  if (h.player) openPlayer(h.player, entries.find(e => e.player_key === h.player)?.snapshot_id ?? null);
+}
+
+async function selectSeason(season, region, view) {
+  state.season = season;
+  document.querySelectorAll("#seasons .pill").forEach(c => c.setAttribute("aria-selected", Number(c.dataset.s) === season));
+  const info = ov.seasons.find(s => s.season === season);
+  const hasFinals = snapsOf(season).some(s => s.kind === "final");
+
+  let b = "";
+  if (info.status === "final") {
+    b = `<h2 class="win-title">Season ${season} · Final Standings</h2><p class="win-sub">${fmtDay(info.start_utc)} – ${fmtDay(info.end_utc)}</p>`;
+  } else if (info.status === "upcoming") {
+    b = `<h2 class="win-title">Season ${season} begins ${fmtDay(info.start_utc)}</h2><p class="win-sub">Daily logging resumes automatically once the first Season ${season} ranking is published. Scores carried over from earlier seasons are ignored.</p>`;
+  } else {
+    b = `<h2 class="win-title">Season ${season} · In progress</h2><p class="win-sub">Started ${fmtDay(info.start_utc)}${info.end_utc ? ` · ends ${fmtDay(info.end_utc)}` : ""}</p>`;
+  }
+  $("#banner").innerHTML = b;
+
+  const tabs = (hasFinals ? [{region: "all", label: "All regions"}] : []).concat(ov.regions);
+  $("#tabs").innerHTML = tabs.map(t => {
+    const n = t.region === "all" ? snapsOf(season).filter(s => s.kind === "final").length : snapsOf(season, t.region).filter(s => s.kind === "daily").length;
+    const note = t.region === "all" ? `${n} regions` : `${n}d`;
+    return `<button class="pill" role="tab" data-r="${t.region}">${esc(t.label)}<small>${note}</small></button>`;
+  }).join("");
+  $("#tabs").onclick = e => { const b = e.target.closest("[data-r]"); if (b) selectRegion(b.dataset.r); };
+
+  const fallback = hasFinals ? "all" : (ov.regions.find(r => snapsOf(season, r.region).length) ?? ov.regions[0]).region;
+  await selectRegion(tabs.some(t => t.region === region) ? region : fallback, view);
+}
+
+async function selectRegion(region, view) {
+  state.region = region;
+  document.querySelectorAll("#tabs .pill").forEach(c => c.setAttribute("aria-selected", c.dataset.r === region));
+  const sel = $("#view");
+  if (region === "all") {
+    sel.innerHTML = `<option value="final">Final standings · all regions combined</option>`;
+    sel.disabled = true;
+  } else {
+    const snaps = snapsOf(state.season, region).sort((a, b) => (b.kind === "final") - (a.kind === "final") || b.ranking_date.localeCompare(a.ranking_date));
+    sel.disabled = !snaps.length;
+    sel.innerHTML = snaps.length
+      ? snaps.map(s => `<option value="${s.kind === "final" ? "final" : s.id}">${s.kind === "final" ? `Final standings (${s.ranking_date})` : `Daily · ${s.ranking_date}`}</option>`).join("")
+      : `<option>No snapshots for this season yet</option>`;
+    if (view && [...sel.options].some(o => o.value === view)) sel.value = view;
+  }
+  await load();
+}
+
+async function load() {
+  const region = state.region, season = state.season;
+  state.view = $("#view").disabled && region !== "all" ? null : $("#view").value;
+  writeHash();
+  allRegions = region === "all";
+  if (allRegions) {
+    const data = await api(`/api/final?season=${season}`);
+    entries = data.entries; viewKind = "final";
+    $("#meta").innerHTML = `${entries.length} players across ${data.regions.map(r => esc(regionLabel(r))).join(", ")}, ranked by final score. <span class="dim">Region rank shown alongside.</span>`;
+    return render();
+  }
+  const snap = state.view === "final" ? finalOf(season, region) : ov.snapshots.find(s => String(s.id) === state.view);
+  if (!snap) {
+    entries = []; viewKind = "daily"; $("#meta").textContent = "";
+    return render();
+  }
+  const data = await api(`/api/snapshot?id=${snap.id}`);
+  entries = data.entries; viewKind = snap.kind; hasPrev = data.has_prev;
+  const s = data.snapshot;
+  const parts = [viewKind === "final" ? `<span class="badge">FINAL</span> Season ${season} final standings` : esc(s.updated_raw || `Ranking for ${s.ranking_date}`),
+    `${s.entry_count} entries`, `fetched ${fmtTime(s.fetched_at)}`];
+  if (viewKind === "final" && data.has_prev) parts.push("movement and Δ score compared with the last daily ranking");
+  if (!data.has_prev) parts.push(`<span class="dim">first snapshot of the season, nothing to compare</span>`);
+  $("#meta").innerHTML = parts.join(" · ");
+  render();
+}
+
+function moveCell(e) {
+  // Final standings: compare against our last daily snapshot instead of the site's own (blank) markers.
+  if (viewKind !== "final" && e.is_new) return `<span class="new">NEW</span>`;
+  let ch = viewKind === "final" ? null : e.rank_change;
+  const cmp = allRegions ? e.region_rank : e.rank;
+  if (ch == null && e.prev_rank != null) ch = e.prev_rank - cmp;
+  if (ch == null) return viewKind === "final" && hasPrev ? `<span class="new">NEW</span>` : `<span class="dim">—</span>`;
+  if (ch === 0) return `<span class="dim">–</span>`;
+  return ch > 0 ? `<span class="up">▲${ch}</span>` : `<span class="down">▼${-ch}</span>`;
+}
+
+function render() {
+  const cols = allRegions
+    ? `<th class="num fit">Rank</th><th>Player</th><th class="fit">Region</th><th class="num fit">Score</th>`
+    : `<th class="num fit">Rank</th><th class="num fit">${viewKind === "final" ? "vs last day" : "Move"}</th><th>Player</th><th class="num fit">Score</th><th class="num fit">Δ Score</th>`;
+  $("#head").innerHTML = `<tr>${cols}</tr>`;
+  const q = $("#filter").value.trim().toLowerCase();
+  const list = q ? entries.filter(e => `${e.name} ${e.world} ${e.datacenter}`.toLowerCase().includes(q)) : entries;
+  if (!list.length) {
+    const info = ov.seasons.find(s => s.season === state.season);
+    const msg = entries.length ? "No matches"
+      : info?.status === "upcoming" ? `Season ${state.season} hasn't started yet.`
+      : `No ${esc(regionLabel(state.region))} rankings logged for Season ${state.season} yet.`;
+    $("#rows").innerHTML = `<tr><td colspan="5" class="empty">${msg}</td></tr>`;
+    return;
+  }
+  $("#rows").innerHTML = list.map(e => {
+    const region = allRegions ? e.region : state.region;
+    const ds = e.prev_score != null ? e.score - e.prev_score : null;
+    const name = e.lodestone_id
+      ? `<a class="name" href="https://na.finalfantasyxiv.com/lodestone/character/${e.lodestone_id}/" target="_blank" rel="noopener" onclick="event.stopPropagation()">${esc(e.name)}</a>`
+      : `<span class="name">${esc(e.name)}</span>`;
+    const who = `<div class="who">${face(region, e.avatar)}<div>${name}<span class="world">${esc(e.world)}${e.datacenter ? ` <span class="dc">[${esc(e.datacenter)}]</span>` : ""}</span></div></div>`;
+    const podium = e.rank <= 3 ? `r${e.rank}` : "";
+    const rank = podium ? `<span class="coin"><span>${e.rank}</span></span>` : e.rank;
+    const score = `${fmt(e.score)}<span class="when">${fmtTime(e.score_time)}</span>`;
+    if (allRegions) return `<tr class="${podium}" data-k="${esc(e.player_key)}" data-snap="${e.snapshot_id}">
+      <td class="rank">${rank}</td><td>${who}</td>
+      <td><span class="regtag">${esc(e.region.toUpperCase())}</span> <span class="dim">#${e.region_rank}</span></td>
+      <td class="num score">${score}</td></tr>`;
+    return `<tr class="${podium}" data-k="${esc(e.player_key)}" data-snap="${e.snapshot_id}">
+      <td class="rank">${rank}</td><td class="num">${moveCell(e)}</td><td>${who}</td>
+      <td class="num score">${score}</td>
+      <td class="num">${ds > 0 ? `<span class="up">+${fmt(ds)}</span>` : ds < 0 ? `<span class="down">${fmt(ds)}</span>` : ds === 0 ? `<span class="dim">0</span>` : `<span class="dim">—</span>`}</td></tr>`;
+  }).join("");
+}
+
+$("#rows").onclick = e => { const tr = e.target.closest("tr[data-k]"); if (tr) openPlayer(tr.dataset.k, Number(tr.dataset.snap) || null); };
+$("#view").onchange = load;
+$("#filter").oninput = render;
+
+let searchTimer;
+$("#search").oninput = () => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(async () => {
+    const q = $("#search").value.trim();
+    if (!q) { $("#results").innerHTML = ""; return; }
+    const res = await api(`/api/search?q=${encodeURIComponent(q)}`);
+    $("#results").innerHTML = `<div class="card scroll"><table>
+      <thead><tr><th>Name</th><th>World</th><th>Region</th><th>Seasons</th><th class="num">Best rank</th><th class="num">Best score</th><th class="num">Days ranked</th><th>Last seen</th></tr></thead>
+      <tbody id="res-rows">${res.length ? res.map(p => `<tr data-k="${esc(p.player_key)}"><td><div class="who">${face(p.region, p.avatar, "sm")}<span class="name">${esc(p.name)}</span></div></td>
+        <td>${esc(p.world)}${p.datacenter ? ` <span class="dim">[${esc(p.datacenter)}]</span>` : ""}</td><td>${esc(regionLabel(p.region))}</td>
+        <td>${esc(String(p.seasons ?? "").split(",").sort().join(", "))}</td>
+        <td class="num">${p.best_rank}</td><td class="num">${fmt(p.best_score)}</td><td class="num">${p.days}</td><td>${p.last_seen}</td></tr>`).join("")
+        : `<tr><td colspan="8" class="empty">No players found</td></tr>`}</tbody></table></div>`;
+    $("#res-rows").onclick = e => { const tr = e.target.closest("tr[data-k]"); if (tr) openPlayer(tr.dataset.k); };
+  }, 250);
+};
+
+async function openPlayer(key, snapId) {
+  const {history} = await api(`/api/player?key=${encodeURIComponent(key)}`);
+  if (!history.length) return;
+  const last = history[history.length - 1];
+  const final = history.filter(h => h.kind === "final");
+  $("#p-name").textContent = last.name;
+  $("#p-face").innerHTML = face(last.region, last.avatar, "lg");
+  $("#p-sub").innerHTML = `${esc(last.world)}${last.datacenter ? ` [${esc(last.datacenter)}]` : ""} · ${esc(regionLabel(last.region))}`
+    + final.map(f => ` · Season ${f.season} final: <b>#${f.rank}</b>`).join("")
+    + (last.lodestone_id ? ` · <a href="https://na.finalfantasyxiv.com/lodestone/character/${last.lodestone_id}/" target="_blank" rel="noopener">Lodestone</a>` : "");
+  // Charts follow the season being viewed; rank/score don't carry across seasons.
+  const inSeason = history.filter(h => h.season === state.season);
+  const series = inSeason.length ? inSeason : history.filter(h => h.season === last.season);
+  const sLabel = `· Season ${series[0].season}`;
+  $("#c-rank-t").textContent = `Rank ${sLabel}`; $("#c-score-t").textContent = `Score ${sLabel}`;
+  drawChart($("#c-rank"), series.map(h => [h.kind === "final" ? `Final (${h.ranking_date})` : h.ranking_date, h.rank, h.kind]), true);
+  drawChart($("#c-score"), series.map(h => [h.kind === "final" ? `Final (${h.ranking_date})` : h.ranking_date, h.score, h.kind]), false);
+  $("#p-rows").innerHTML = history.slice().reverse().map(h => `<tr><td>${h.season ?? "?"}</td>
+    <td>${h.ranking_date} ${h.kind === "final" ? `<span class="badge">FINAL</span>` : ""}</td><td>${esc(h.region.toUpperCase())}</td>
+    <td class="num">${h.rank}</td><td class="num">${fmt(h.score)}</td><td class="dim">${fmtTime(h.score_time)}</td></tr>`).join("");
+  renderBreakdownShell(last, snapId);
+  openKey = key;
+  if (!dlg.open) dlg.showModal();
+  writeHash();
+}
+
+// ---- Lodestone score breakdowns -------------------------------------------------
+// A capture is tied to the ranking snapshot(s) it was fetched for. When the popup is opened from a
+// ranking, only the capture taken for that ranking is shown; other captures can be picked explicitly.
+let bdList = [], bdChar = null, bdMiss = null, bdSnap = null;
+
+const snapLabel = s => s.kind === "final" ? `Season ${s.season} final (${s.ranking_date})` : `Daily · ${s.ranking_date}`;
+const captureLabel = b => b.snapshots.length
+  ? b.snapshots.map(snapLabel).join(", ")
+  : `Manual refresh · ${new Date(b.fetched_at).toLocaleString(undefined, {month: "short", day: "numeric", hour: "numeric", minute: "2-digit"})}`;
+
+async function renderBreakdownShell(player, snapId) {
+  const box = $("#bd");
+  if (!player.lodestone_id) {
+    box.innerHTML = `<div class="bd-note">Board-by-board score breakdowns are only published on the Lodestone (NA, EU, JP and OC). The ${esc(regionLabel(player.region))} site doesn't have character pages.</div>`;
+    return;
+  }
+  bdChar = player.lodestone_id; bdSnap = snapId || null;
+  box.innerHTML = `<div class="bd-note">Loading score breakdown…</div>`;
+  const res = await api(`/api/breakdowns?id=${bdChar}`);
+  if (player.lodestone_id !== bdChar) return;
+  bdList = res.breakdowns; bdMiss = res.miss;
+  drawBreakdown(bdSnap ? bdList.findIndex(b => b.snapshots.some(s => s.snapshot_id === bdSnap)) : 0);
+}
+
+function drawBreakdown(idx, note) {
+  const box = $("#bd");
+  const link = `<a href="https://na.finalfantasyxiv.com/lodestone/character/${bdChar}/ranking/" target="_blank" rel="noopener">Lodestone standings ↗</a>`;
+  const viewing = bdSnap ? ov.snapshots.find(s => s.id === bdSnap) : null;
+  const opts = (idx < 0 ? `<option value="-1" selected>${viewing ? `Nothing captured for ${esc(snapLabel(viewing))}` : "Choose a capture…"}</option>` : "")
+    + bdList.map((x, i) => `<option value="${i}" ${i === idx ? "selected" : ""}>${esc(captureLabel(x))}</option>`).join("");
+  const sel = bdList.length ? `<select id="bd-sel" aria-label="Breakdown capture">${opts}</select>` : "";
+  const head = `<div class="bd-head"><h3>Score breakdown</h3><div class="bd-tools">${sel}${link}</div></div>`;
+  const noteHtml = note ? `${esc(note)} ` : "";
+
+  if (idx < 0 || !bdList.length) {
+    let why;
+    if (bdMiss?.reason === "standings not public") why = "This player has hidden their Lodestone standings, so no breakdown is available.";
+    else if (bdMiss && !bdList.length) why = `Their Lodestone standings page had no Crucible data when checked ${fmtTime(bdMiss.checked_at)}.`;
+    else if (viewing) why = `No breakdown was captured for the ${esc(snapLabel(viewing))} ranking.`
+      + (bdList.length ? " Pick another capture above to see what was recorded on a different date." : "");
+    else why = "No breakdown captured yet.";
+    box.innerHTML = `${head}<div class="bd-note">${noteHtml}${why}</div>`;
+  } else {
+    const b = bdList[idx], older = bdList[idx + 1];
+    const prevBoard = name => older?.boards.find(x => x.board === name);
+    const delta = (cur, old) => old == null || cur == null ? "" : cur > old ? ` <span class="up">+${fmt(cur - old)}</span>` : cur < old ? ` <span class="down">${fmt(cur - old)}</span>` : "";
+    const rows = b.boards.map(x => {
+      const best = Math.max(x.latest ?? -1, x.previous ?? -1, x.oldest ?? -1);
+      const cell = v => `<td class="num ${v === best ? "best" : ""}">${fmt(v)}</td>`;
+      return `<tr><td>${esc(x.board)}</td>${cell(x.latest)}${cell(x.previous)}${cell(x.oldest)}<td class="num">${fmt(x.total)}${delta(x.total, prevBoard(x.board)?.total)}</td></tr>`;
+    }).join("");
+    const sum = b.boards.reduce((a, x) => a + (x.total || 0), 0);
+    const mismatch = b.ranking_score != null && b.score != null && b.ranking_score !== b.score
+      ? `<div class="bd-note">The leaderboard showed ${fmt(b.ranking_score)} when this was fetched; the character page had already moved on to ${fmt(b.score)}.</div>` : "";
+    const past = b.past_results.length ? `<span class="dim">Past results: ${b.past_results.map(r => `S${r.season} ${esc(r.rank)} · ${fmt(r.score)}`).join(" · ")}</span>` : "";
+    const other = viewing && !b.snapshots.some(s => s.snapshot_id === bdSnap)
+      ? `<div class="bd-note"><b>Note:</b> this capture is from ${esc(captureLabel(b))}, not the ${esc(snapLabel(viewing))} ranking you opened.</div>` : "";
+    box.innerHTML = `${head}${other}
+      <div class="bd-score"><span>Score <b>${fmt(b.score)}</b>${delta(b.score, older?.score)}</span>
+        ${b.current_rank ? `<span class="dim">Current rank: ${esc(b.current_rank)}</span>` : ""}${past}</div>
+      <div class="scroll"><table>
+        <thead><tr><th>Board</th><th class="num">Latest</th><th class="num">Previous</th><th class="num">Oldest</th><th class="num">Total${older ? " (vs prior capture)" : ""}</th></tr></thead>
+        <tbody>${rows}</tbody>
+        <tfoot><tr><td>Total</td><td></td><td></td><td></td><td class="num">${fmt(sum)}</td></tr></tfoot>
+      </table></div>${mismatch}
+      <div class="bd-note">${noteHtml}Captured for: ${esc(captureLabel(b))}. Bold marks each board's best of its last three runs. Fetched ${fmtTime(b.fetched_at)}${b.last_checked !== b.fetched_at ? `, still unchanged on ${fmtTime(b.last_checked)}` : ""}.</div>`;
+  }
+  const selEl = $("#bd-sel");
+  if (selEl) selEl.onchange = () => drawBreakdown(Number(selEl.value));
+}
+
+function drawChart(svg, pts, invert) {
+  const W = 340, H = 140, L = 46, R = 8, T = 8, B = 20;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  if (!pts.length) { svg.innerHTML = ""; return; }
+  const vals = pts.map(p => p[1]);
+  let lo = Math.min(...vals), hi = Math.max(...vals);
+  if (lo === hi) { lo -= invert ? 1 : Math.max(1, lo * .05); hi += invert ? 1 : Math.max(1, hi * .05); }
+  if (invert) lo = Math.max(1, lo);
+  const x = i => pts.length === 1 ? L + (W - L - R) / 2 : L + i * (W - L - R) / (pts.length - 1);
+  const y = v => { const t = (v - lo) / (hi - lo); return invert ? T + t * (H - T - B) : H - B - t * (H - T - B); };
+  // Full numbers when the range is narrow, "k" otherwise; drop ticks whose labels would repeat.
+  const tickLabel = v => invert ? "#" + Math.round(v) : hi - lo < 5000 ? fmt(Math.round(v)) : (v >= 1000 ? Math.round(v / 1000) + "k" : Math.round(v));
+  const seen = new Set();
+  const ticks = [lo, (lo + hi) / 2, hi].filter(v => !seen.has(tickLabel(v)) && seen.add(tickLabel(v)));
+  const short = l => l.replace(/^Final \((.*)\)$/, "Final");
+  let s = ticks.map(v => `<line class="grid" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text class="axis" x="${L - 6}" y="${y(v) + 3}" text-anchor="end">${tickLabel(v)}</text>`).join("");
+  s += `<text class="axis" x="${x(0)}" y="${H - 4}" text-anchor="${pts.length === 1 ? "middle" : "start"}">${short(pts[0][0])}</text>`;
+  if (pts.length > 1) s += `<text class="axis" x="${x(pts.length - 1)}" y="${H - 4}" text-anchor="end">${short(pts[pts.length - 1][0])}</text>`;
+  s += `<polyline class="line" points="${pts.map((p, i) => `${x(i)},${y(p[1])}`).join(" ")}"/>`;
+  s += pts.map((p, i) => `<circle class="dot ${p[2] === "final" ? "final" : ""}" cx="${x(i)}" cy="${y(p[1])}" r="${p[2] === "final" ? 4.5 : pts.length > 40 ? 1.5 : 3}"><title>${esc(p[0])}: ${invert ? "#" : ""}${fmt(p[1])}</title></circle>`).join("");
+  svg.innerHTML = s;
+}
+
+init();
+</script>
+</body>
+</html>
