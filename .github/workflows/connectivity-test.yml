@@ -1,0 +1,21 @@
+# One-off check: can GitHub's servers reach every site the scraper uses?
+# Run it from the Actions tab -> "Connectivity test" -> "Run workflow". It changes nothing in the repo.
+name: Connectivity test
+
+on:
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Check every data source
+        run: python .github/connectivity_check.py
