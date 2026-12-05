@@ -8,6 +8,9 @@ Each step carries on past failures in an earlier one: a region that failed to sc
 the rest are still built and published, and the next scheduled run picks up whatever was missed.
 A failed push leaves the commit in place locally; it goes out with the next successful push.
 Everything is logged to data/scrape.log.
+
+Exit codes: 0 all good; 1 some scraping failed (routine, the next run retries); 2 the build or the
+publish failed (needs a look). The GitHub workflow only fails the run, and so emails, on 2.
 """
 
 from __future__ import annotations
@@ -22,6 +25,7 @@ import build
 import crucible
 
 log = logging.getLogger("crucible.update")
+EXIT_SCRAPE_PROBLEMS, EXIT_BROKEN = 1, 2
 
 
 def git(*args: str, check: bool = True) -> subprocess.CompletedProcess:
@@ -93,9 +97,9 @@ def main() -> int:
         build.build()
     except Exception:
         log.exception("Update: build failed; not publishing")
-        return 1
+        return EXIT_BROKEN
     if not publish(push=not args.no_push):
-        status = 1
+        status = EXIT_BROKEN
     log.info("=== Update finished (%s) ===", "with problems, see above" if status else "ok")
     return status
 

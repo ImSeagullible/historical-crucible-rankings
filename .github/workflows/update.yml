@@ -1,0 +1,116 @@
+# Scrape the Crucible leaderboards, rebuild docs/, commit it, and publish it to GitHub Pages.
+#
+# The scraper's database lives on the "data" release (crucible.db), not in git: each run downloads it,
+# adds the new data, and uploads it back. Headshots are restored from docs/avatars/ so only new ones
+# are downloaded. Requires Settings -> Pages -> Source: "GitHub Actions" (a push made with the
+# workflow's token can't trigger a Pages build, so this workflow deploys the site itself).
+name: Update rankings
+
+on:
+  schedule:
+    # Every 4 hours. Times are UTC: 06:30 UTC is 30 minutes after the leaderboards recalculate.
+    # GitHub may start scheduled runs late when it's busy; repeat runs are harmless.
+    - cron: "30 2,6,10,14,18,22 * * *"
+  workflow_dispatch:
+    inputs:
+      scrape:
+        description: "Scrape the sites (untick to just rebuild and republish)"
+        type: boolean
+        default: true
+  push:
+    # Your own edits to the page or the code: rebuild from the current data and republish.
+    branches: [main]
+    paths:
+      - viewer.html
+      - build.py
+      - crucible.py
+      - update.py
+      - assets/**
+      - .github/workflows/update.yml
+
+permissions:
+  contents: write   # commit docs/ and replace crucible.db on the release
+  pages: write      # deploy the site
+  id-token: write   # required by actions/deploy-pages
+
+concurrency:
+  group: update-rankings
+  cancel-in-progress: false   # never interrupt a run mid-scrape; queue the next one instead
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90   # a normal run takes a few minutes; the weekly hidden-profile re-check ~30
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Restore scraper data
+        run: |
+          mkdir -p data/avatars
+          # Fail rather than start from an empty database, which would publish an empty site.
+          gh release download data --pattern crucible.db --dir data --clobber
+          cp -r docs/avatars/. data/avatars/
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Scrape, build and commit
+        id: update
+        run: |
+          args=""
+          if [ "${{ github.event_name }}" = "push" ] || [ "${{ inputs.scrape }}" = "false" ]; then
+            args="--no-scrape"
+          fi
+          set +e
+          python update.py $args
+          code=$?
+          set -e
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          if [ $code -eq 1 ]; then
+            echo "::warning title=Some scraping failed::A region or breakdown failed this run (see the log); the next run retries."
+          elif [ $code -ne 0 ]; then
+            echo "::error title=Update failed::The build or publish step failed (exit $code); see the log."
+          fi
+
+      - name: Save database to the release
+        # Even if the build or push failed, keep whatever new data was scraped.
+        if: always() && hashFiles('data/crucible.db') != ''
+        run: gh release upload data data/crucible.db --clobber
+
+      - name: Keep logs and raw pages (14 days)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: scrape-log-${{ github.run_id }}
+          path: |
+            data/scrape.log
+            data/raw/
+          retention-days: 14
+          if-no-files-found: ignore
+
+      - name: Package the site
+        if: steps.update.outputs.code != '2'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs
+
+      - name: Fail the run if the build or publish broke
+        if: steps.update.outputs.code == '2'
+        run: exit 1
+
+  deploy:
+    needs: update
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
