@@ -356,7 +356,7 @@ let openKey = null;
 
 async function init() {
   [ov, krIcons] = await Promise.all([api("/api/overview"), api("avatars/kr/icons.json").catch(() => null)]);
-  if (ov.built_at) $(".hero .subtitle").textContent += ` · data updated ${fmtTime(ov.built_at)}`;
+  if (ov.data_updated_at) $(".hero .subtitle").textContent += ` · data updated ${fmtTime(ov.data_updated_at)}`;
   const h = readHash();
   const withData = ov.seasons.filter(s => snapsOf(s.season).length);
   const season = ov.seasons.some(s => s.season === h.season) ? h.season : (withData[0] ?? ov.seasons[0])?.season;

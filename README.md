@@ -4,14 +4,24 @@ A daily history of the FFXIV Crucible of the Unbroken (Beastmaster) leaderboards
 
 The site is in `docs/`, which GitHub Pages serves. It needs no server; you can also open `docs/index.html` straight from disk.
 
-## Daily update
+## Updating
+
+`update.py` does the whole update in one go. It scrapes the leaderboards, headshots and score breakdowns into `data/`, rebuilds `docs/`, and then commits and pushes `docs/`, but only if something changed:
 
 ```powershell
-python crucible.py scrape     # leaderboards, then headshots, then score breakdowns, into data/
-python build.py               # data/ -> docs/
+python update.py              # the full update
+python update.py --no-push    # commit locally, don't push
+python update.py --no-scrape  # rebuild and publish what's already in data/
 ```
 
-Then commit and push `docs/`. Running the scrape more than once a day is harmless: an unchanged ranking is logged as `unchanged`. One region failing doesn't stop the others, and the next run picks up anything missed.
+`install_task.ps1` schedules it every 4 hours (1:30, 5:30, 9:30 AM/PM local time) as the "Historical Crucible Rankings" task. Run it with `-Remove` to uninstall. Results go to `data/scrape.log`.
+
+**When something fails:**
+- One region failing (maintenance, a site down, a page missing partway through) doesn't stop the others. That region is logged, everything else is built and pushed, and the next run tries it again. Each site shows a ranking for about 24 hours, so there are several chances to catch every day.
+- Runs with nothing new commit nothing. The page shows when the data last actually changed.
+- If the push fails (for example, no network), the commit stays local and goes up with the next successful push. GitHub changes such as README edits are pulled in before each push.
+
+The individual steps can also be run separately: `python crucible.py scrape`, then `python build.py`.
 
 ## Layout
 
@@ -19,6 +29,8 @@ Then commit and push `docs/`. Running the scrape more than once a day is harmles
 |---|---|
 | `crucible.py` | Scraper. Fetches the leaderboards, season state, headshots and Lodestone breakdowns into `data/` |
 | `build.py` | Exports `data/crucible.db` into the site's data files under `docs/` |
+| `update.py` | Scrape, build, commit and push: what the scheduled task runs |
+| `install_task.ps1` | Installs or removes the scheduled task |
 | `viewer.html` | The page. `build.py` copies it to `docs/index.html` |
 | `assets/ui/` | Beastmaster UI art from the BST reference project |
 | `data/` | Scraper state: database, headshots, raw page archive and log. Kept local; see `.gitignore` |

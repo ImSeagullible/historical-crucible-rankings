@@ -11,7 +11,6 @@ from __future__ import annotations
 import json
 import shutil
 import sys
-from datetime import datetime, timezone
 from pathlib import Path
 
 import crucible
@@ -71,19 +70,23 @@ def search_index(conn) -> list[dict]:
                   GROUP_CONCAT(DISTINCT s.season) AS seasons
            FROM entries e JOIN snapshots s ON s.id = e.snapshot_id
            GROUP BY s.region, e.player_key
-           ORDER BY best_rank, best_score DESC"""
+           ORDER BY best_rank, best_score DESC, s.region, e.player_key"""
     ).fetchall()
     return [dict(r) for r in rows]
 
 
 def build() -> int:
     conn = crucible.connect()
-    built_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    # When the data last actually changed (not when we built), so a rebuild with nothing new produces
+    # byte-identical files and the update script has nothing to commit.
+    data_updated_at = conn.execute(
+        """SELECT MAX(t) FROM (SELECT MAX(fetched_at) AS t FROM snapshots
+                              UNION ALL SELECT MAX(fetched_at) FROM breakdowns)""").fetchone()[0]
     if API.exists():
         shutil.rmtree(API)  # snapshots can be replaced or removed, so never leave stale files behind
 
     overview = crucible.q_overview(conn)
-    overview["built_at"] = built_at
+    overview["data_updated_at"] = data_updated_at
     overview["shards"] = {"players": PLAYER_SHARDS, "breakdowns": BREAKDOWN_SHARDS}
     write_json(API / "overview.json", overview)
 
@@ -97,18 +100,18 @@ def build() -> int:
     write_json(API / "search.json", index)
 
     shards: dict[int, dict] = {}
-    for key in {p["player_key"] for p in index}:
+    for key in sorted({p["player_key"] for p in index}):  # sorted: set order changes run to run
         shards.setdefault(fnv1a(key) % PLAYER_SHARDS, {})[key] = crucible.q_player(conn, key)["history"]
-    for n, data in shards.items():
+    for n, data in sorted(shards.items()):
         write_json(API / "players" / f"{n}.json", data)
 
     ids = [r[0] for r in conn.execute(
-        "SELECT lodestone_id FROM breakdowns UNION SELECT lodestone_id FROM breakdown_misses")]
+        "SELECT lodestone_id FROM breakdowns UNION SELECT lodestone_id FROM breakdown_misses ORDER BY 1")]
     bd_shards: dict[int, dict] = {}
     for lid in ids:
         bd_shards.setdefault(fnv1a(lid) % BREAKDOWN_SHARDS, {})[lid] = {
             "breakdowns": crucible.q_breakdowns(conn, lid), "miss": crucible.q_breakdown_miss(conn, lid)}
-    for n, data in bd_shards.items():
+    for n, data in sorted(bd_shards.items()):
         write_json(API / "breakdowns" / f"{n}.json", data)
     conn.close()
 
@@ -121,7 +124,7 @@ def build() -> int:
     (SITE / ".nojekyll").touch()  # GitHub Pages: serve files as-is
 
     size = sum(f.stat().st_size for f in SITE.rglob("*") if f.is_file())
-    print(f"Built {SITE} at {built_at}: {len(overview['snapshots'])} snapshots, {len(index)} players "
+    print(f"Built {SITE} (data as of {data_updated_at}): {len(overview['snapshots'])} snapshots, {len(index)} players "
           f"in {len(shards)} shards, {len(ids)} breakdown records, {copied} files copied, "
           f"{size / 1e6:.1f} MB total")
     return 0

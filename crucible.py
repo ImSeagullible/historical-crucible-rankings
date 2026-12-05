@@ -248,7 +248,9 @@ def scrape_lodestone(region: str, fetched: datetime) -> dict:
         archive_raw(region, f"p{page_no}", body, fetched)
         chunk = parse_lodestone_entries(body)
         if not chunk:
-            break
+            # The previous page promised more (maintenance mid-run, a hiccup...). Saving what we have would
+            # publish a short leaderboard, so fail the region instead and let the next run pick it up whole.
+            raise RuntimeError(f"page {page_no} came back empty after page {page_no - 1} said more entries follow")
         entries.extend(chunk)
         more = (headers.get("x-more") or "").lower() == "true"
         page_no += 1
