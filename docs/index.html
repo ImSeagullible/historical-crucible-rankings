@@ -66,11 +66,13 @@ a { color: var(--title); }
   opacity: .18; pointer-events: none; }
 .hero .notice { color: #e8d3a0; margin-top: 8px; font-size: .95rem; }
 .hero .notice + .subtitle { margin-top: 2px; }
-.disc-btn { position: absolute; top: 6px; right: 4px; z-index: 1; font-size: .82rem; }
+.hero-links { position: absolute; top: 6px; right: 4px; z-index: 1; display: flex; flex-direction: column;
+  align-items: flex-end; gap: .45rem; }
+.hero-links .pill { font-size: .82rem; text-decoration: none; }
 #disc { width: min(34rem, calc(100vw - 24px)); }
 .disc-text { margin: 0; line-height: 1.6; overflow-wrap: anywhere; }
 @media (max-width: 640px) { .hero .crest { width: 64px; } .hero h1 { font-size: 1.7rem; } .hero .axe { display: none; }
-  .hero { padding-top: 2.6rem; } }
+  .hero { padding-top: 2.6rem; } .hero-links { flex-direction: row; } }
 
 /* ── Capsule buttons ──────────────────────────────────────────── */
 .pills { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
@@ -228,7 +230,11 @@ h3.sub { margin: 0; font: 400 1.05rem 'Oswald', sans-serif; color: var(--title);
       <div class="subtitle">Daily snapshots and final standings of the Crucible of the Unbroken</div>
     </div>
     <img class="axe" src="assets/ui/axe.png" alt="">
-    <button class="pill disc-btn" id="disc-open" type="button">Slop disclosure</button>
+    <div class="hero-links">
+      <a class="pill" id="official" href="https://na.finalfantasyxiv.com/lodestone/ranking/crucible/?region=na"
+         target="_blank" rel="noopener">Official Leaderboard ↗</a>
+      <button class="pill" id="disc-open" type="button">Slop disclosure</button>
+    </div>
   </header>
 
   <div class="pills seasons" id="seasons" role="tablist" aria-label="Season"></div>
@@ -255,7 +261,7 @@ h3.sub { margin: 0; font: 400 1.05rem 'Oswald', sans-serif; color: var(--title);
     <div class="dlg-head"><div><h2 id="disc-title">Slop disclosure</h2></div>
       <button class="close" onclick="this.closest('dialog').close()" aria-label="Close" autofocus>×</button></div>
     <p class="disc-text">This has been done primarily via Claude Code. I won't try to pretend it's not - If you would like to fork this using the data and do something yourself, the data is available on the repo here:
-      <a href="https://github.com/ImSeagullible/historical-crucible-rankings/" target="_blank" rel="noopener">https://github.com/ImSeagullible/historical-crucible-rankings/</a></p>
+      <a href="https://github.com/ImSeagullible/historical-crucible-rankings/releases" target="_blank" rel="noopener">https://github.com/ImSeagullible/historical-crucible-rankings/releases</a></p>
   </div>
 </dialog>
 
@@ -416,8 +422,21 @@ async function selectSeason(season, region, view) {
   await selectRegion(tabs.some(t => t.region === region) ? region : fallback, view);
 }
 
+// Official leaderboard for each region; "All regions" falls back to the Lodestone (NA/EU/JP/OC).
+const OFFICIAL = {
+  na: "https://na.finalfantasyxiv.com/lodestone/ranking/crucible/?region=na",
+  eu: "https://na.finalfantasyxiv.com/lodestone/ranking/crucible/?region=eu",
+  jp: "https://na.finalfantasyxiv.com/lodestone/ranking/crucible/?region=jp",
+  oc: "https://na.finalfantasyxiv.com/lodestone/ranking/crucible/?region=oc",
+  kr: "https://www.ff14.co.kr/ranking/crucible",
+  cn: "https://actff1.web.sdo.com/project/20260819crucible_ranking/d10gyvdniqje/index.html#/",
+};
+
 async function selectRegion(region, view) {
   state.region = region;
+  const official = $("#official");
+  official.href = OFFICIAL[region] || OFFICIAL.na;
+  official.title = region in OFFICIAL ? `Official ${regionLabel(region)} leaderboard` : "Official Lodestone leaderboard";
   document.querySelectorAll("#tabs .pill").forEach(c => c.setAttribute("aria-selected", c.dataset.r === region));
   const sel = $("#view");
   if (region === "all") {
