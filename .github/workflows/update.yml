@@ -32,6 +32,7 @@ permissions:
   contents: write   # commit docs/ and replace crucible.db on the release
   pages: write      # deploy the site
   id-token: write   # required by actions/deploy-pages
+  actions: read     # required by actions/deploy-pages v4 and later
 
 concurrency:
   group: update-rankings
@@ -44,11 +45,11 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
 
@@ -86,7 +87,7 @@ jobs:
 
       - name: Keep logs and raw pages (14 days)
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: scrape-log-${{ github.run_id }}
           path: |
@@ -97,7 +98,7 @@ jobs:
 
       - name: Package the site
         if: steps.update.outputs.code != '2'
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@v5
         with:
           path: docs
 
@@ -113,4 +114,4 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
