@@ -142,6 +142,12 @@ tbody tr:nth-child(even) td { background: var(--row-b); }
 tbody td { border-bottom: 1px solid rgba(163,149,123,.35); }
 tbody tr[data-k] { cursor: pointer; }
 tbody tr[data-k]:hover td { background: var(--select); }
+/* chevron on clickable rows: hints that the row opens details */
+tbody tr[data-k] td:last-child { position: relative; padding-right: 1.9rem; }
+tbody tr[data-k] td:last-child::after { content: "›"; position: absolute; right: .6rem; top: 50%; transform: translateY(-55%);
+  font: 400 1.5rem/1 'Noto Sans', sans-serif; color: var(--ink-faint); opacity: .45; transition: opacity .12s, transform .12s; }
+tbody tr[data-k]:hover td:last-child::after { opacity: 1; color: var(--title); transform: translate(3px, -55%); }
+.hint { color: var(--ink-faint); font-size: .8rem; margin: -.35rem 2px .6rem; }
 .empty { padding: 34px 12px; text-align: center; color: var(--ink-soft); white-space: normal; }
 
 /* leaderboard rows, after the official ranking board */
@@ -157,6 +163,8 @@ tbody tr[data-k]:hover td { background: var(--select); }
 .who { display: flex; align-items: center; gap: .8rem; min-width: 14rem; }
 .who .name { font: 500 1.2rem/1.15 'Oswald', sans-serif; letter-spacing: .01em; color: var(--ink); text-decoration: none; }
 a.name:hover { color: var(--title); text-decoration: underline; }
+a.name .ext { font-size: .7em; margin-left: .25em; color: var(--ink-faint); vertical-align: .25em; }
+a.name:hover .ext { color: var(--title); }
 .who .world { display: block; font-size: .8rem; color: var(--title); }
 .who .world .dc { color: var(--ink-faint); }
 .board td.score { font: 500 1.25rem 'Oswald', sans-serif; }
@@ -249,6 +257,7 @@ h3.sub { margin: 0; font: 400 1.05rem 'Oswald', sans-serif; color: var(--title);
     </div>
     <div id="results"></div>
     <div class="meta" id="meta"></div>
+    <div class="hint">Click a row for score history and breakdown · Click a name ↗ to open their Lodestone profile</div>
     <div class="scroll"><table class="board">
       <thead id="head"></thead>
       <tbody id="rows"><tr><td class="empty">Loading…</td></tr></tbody>
@@ -338,7 +347,13 @@ async function api(path) {
 const dlg = $("#dlg");
 const disc = $("#disc");
 $("#disc-open").onclick = () => disc.showModal();
-disc.addEventListener("click", e => { if (e.target === disc) disc.close(); });  // click outside closes
+// Click outside closes. Backdrop clicks target the <dialog> itself; requiring the press to start there too
+// keeps a text-selection drag that ends outside the window from closing it.
+for (const d of [dlg, disc]) {
+  let pressedBackdrop = false;
+  d.addEventListener("mousedown", e => { pressedBackdrop = e.target === d; });
+  d.addEventListener("click", e => { if (pressedBackdrop && e.target === d) d.close(); });
+}
 dlg.addEventListener("close", () => { openKey = null; writeHash(); });
 
 let ov = null;                                   // /api/overview
@@ -510,7 +525,7 @@ function render() {
     const region = allRegions ? e.region : state.region;
     const ds = e.prev_score != null ? e.score - e.prev_score : null;
     const name = e.lodestone_id
-      ? `<a class="name" href="https://na.finalfantasyxiv.com/lodestone/character/${e.lodestone_id}/" target="_blank" rel="noopener" onclick="event.stopPropagation()">${esc(e.name)}</a>`
+      ? `<a class="name" href="https://na.finalfantasyxiv.com/lodestone/character/${e.lodestone_id}/" target="_blank" rel="noopener" title="Open Lodestone profile" onclick="event.stopPropagation()">${esc(e.name)}<span class="ext" aria-hidden="true">↗</span></a>`
       : `<span class="name">${esc(e.name)}</span>`;
     const who = `<div class="who">${face(region, e.avatar)}<div>${name}<span class="world">${esc(e.world)}${e.datacenter ? ` <span class="dc">[${esc(e.datacenter)}]</span>` : ""}</span></div></div>`;
     const podium = e.rank <= 3 ? `r${e.rank}` : "";
