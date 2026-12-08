@@ -57,22 +57,27 @@ a { color: var(--title); }
 @media (max-width: 640px) { .window { padding: 28px 26px 30px; } .window.paper { padding: 22px 22px 24px; } }
 
 /* ── Hero ─────────────────────────────────────────────────────── */
-.hero { position: relative; display: flex; align-items: center; gap: 22px; padding: 6px 4px 18px; overflow: hidden; }
-.hero .crest { width: 6.5rem; height: auto; flex-shrink: 0; filter: drop-shadow(0 3px 8px rgba(0,0,0,.5)); }
-.hero h1 { margin: 0; font: 500 2.4rem/1 'Oswald', sans-serif; letter-spacing: .02em; color: #e8d3a0;
-  text-shadow: 0 2px 6px rgba(0,0,0,.6); }
-.hero .subtitle { color: #c9bea6; margin-top: 6px; opacity: .85; }
-.hero .axe { position: absolute; right: 10px; top: 50%; width: 11rem; transform: translateY(-50%) rotate(8deg);
-  opacity: .18; pointer-events: none; }
-.hero .notice { color: #e8d3a0; margin-top: 8px; font-size: .95rem; }
-.hero .notice + .subtitle { margin-top: 2px; }
-.hero-links { position: absolute; top: 6px; right: 4px; z-index: 1; display: flex; flex-direction: column;
-  align-items: flex-end; gap: .45rem; }
-.hero-links .pill { font-size: .82rem; text-decoration: none; }
+.window.note { border-image-source: url(assets/ui/window-note.png); }
+.hero-win { margin-bottom: 1.1rem; }
+.hero { position: relative; display: flex; align-items: center; gap: 1.6rem; overflow: hidden; min-height: 7.5rem; }
+.hero .crest { width: 7.5rem; height: auto; flex-shrink: 0; filter: drop-shadow(0 3px 6px rgba(0,0,0,.35)); }
+.hero h1 { margin: 0; font: 500 2.6rem/1 'Oswald', sans-serif; letter-spacing: .02em; color: var(--title);
+  text-shadow: 0 1px 0 rgba(255,255,255,.6); }
+.hero .text { min-width: 0; padding-right: 13rem; }   /* keep clear of the buttons on the right */
+.hero .notice { color: var(--ink); margin-top: .55rem; font-size: .95rem; }
+.hero .subtitle { color: var(--ink-soft); margin-top: 2px; font-size: .88rem; }
+.hero .axe { position: absolute; right: 1.5rem; top: 50%; width: 12rem; transform: translateY(-50%) rotate(8deg);
+  opacity: .22; pointer-events: none; }
+.hero-links { position: absolute; top: 0; right: 0; z-index: 1; display: flex; flex-direction: column;
+  align-items: stretch; gap: 6px; }
+.hero-links .pill { justify-content: center; font-size: .82rem; text-decoration: none; }
 #disc { width: min(34rem, calc(100vw - 24px)); }
 .disc-text { margin: 0; line-height: 1.6; overflow-wrap: anywhere; }
-@media (max-width: 640px) { .hero .crest { width: 64px; } .hero h1 { font-size: 1.7rem; } .hero .axe { display: none; }
-  .hero { padding-top: 2.6rem; } .hero-links { flex-direction: row; } }
+@media (max-width: 860px) { .hero .axe { display: none; } }
+@media (max-width: 640px) {
+  .hero { flex-direction: column; text-align: center; gap: .8rem; }
+  .hero .crest { width: 5rem; } .hero h1 { font-size: 1.8rem; } .hero .text { padding-right: 0; }
+  .hero-links { position: static; flex-direction: row; flex-wrap: wrap; justify-content: center; } }
 
 /* ── Capsule buttons ──────────────────────────────────────────── */
 .pills { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
@@ -230,9 +235,9 @@ h3.sub { margin: 0; font: 400 1.05rem 'Oswald', sans-serif; color: var(--title);
 </head>
 <body>
 <div class="wrap">
-  <header class="hero">
+  <header class="window note hero-win"><div class="hero">
     <img class="crest" src="assets/ui/crest.png" alt="">
-    <div>
+    <div class="text">
       <h1>Historical Crucible Rankings</h1>
       <div class="notice">This page is automatically updated. If you notice anything that looks odd, ping Seagullible on Discord.</div>
       <div class="subtitle">Daily snapshots and final standings of the Crucible of the Unbroken</div>
@@ -241,9 +246,10 @@ h3.sub { margin: 0; font: 400 1.05rem 'Oswald', sans-serif; color: var(--title);
     <div class="hero-links">
       <a class="pill" id="official" href="https://na.finalfantasyxiv.com/lodestone/ranking/crucible/?region=na"
          target="_blank" rel="noopener">Official Leaderboard ↗</a>
-      <button class="pill" id="disc-open" type="button">Slop disclosure</button>
+      <a class="pill" href="https://imseagullible.github.io/bst-crucible/#planner" target="_blank" rel="noopener">Slop Run Planner ↗</a>
+      <button class="pill" id="disc-open" type="button">Slop Disclosure</button>
     </div>
-  </header>
+  </div></header>
 
   <div class="pills seasons" id="seasons" role="tablist" aria-label="Season"></div>
 
