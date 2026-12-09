@@ -64,7 +64,11 @@ def copy_tree(src: Path, dst: Path) -> int:
 def search_index(conn) -> list[dict]:
     """Every player once per region, best rank first: the same columns /api/search returns."""
     rows = conn.execute(
-        """SELECT s.region, e.player_key, e.name, e.world, e.datacenter, MAX(e.avatar) AS avatar,
+        """SELECT s.region, e.player_key, e.name, e.world, e.datacenter,
+                  (SELECT e2.avatar FROM entries e2 JOIN snapshots s2 ON s2.id = e2.snapshot_id
+                    WHERE e2.player_key = e.player_key ORDER BY s2.ranking_date DESC, s2.id DESC LIMIT 1) AS avatar,
+                  (SELECT e2.avatar_file FROM entries e2 JOIN snapshots s2 ON s2.id = e2.snapshot_id
+                    WHERE e2.player_key = e.player_key ORDER BY s2.ranking_date DESC, s2.id DESC LIMIT 1) AS avatar_file,
                   MIN(e.rank) AS best_rank, MAX(e.score) AS best_score,
                   SUM(s.kind = 'daily') AS days, MAX(s.ranking_date) AS last_seen,
                   GROUP_CONCAT(DISTINCT s.season) AS seasons

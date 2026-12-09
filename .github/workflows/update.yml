@@ -53,6 +53,9 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Install Pillow (tells re-rendered portraits apart from real appearance changes)
+        run: pip install --quiet "pillow>=10"
+
       - name: Restore scraper data
         run: |
           mkdir -p data/avatars

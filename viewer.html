@@ -379,11 +379,14 @@ let krIcons = null;                              // KR portrait sprite offsets (
 
 // Round headshot in a ring frame. Lodestone faces and CN portraits are served from the local capture
 // (falling back to the live image if it hasn't been downloaded yet); KR uses its official portrait sprite.
-function face(region, avatar, size = "md") {
+function face(region, avatar, size = "md", file = null) {
   const cls = `face ${size === "md" ? "" : size}`;
   if (avatar && avatar.startsWith("http")) {
-    const file = avatar.split("?")[0].split("/").pop();
-    return `<span class="${cls}"><img loading="lazy" alt="" src="avatars/ls/${encodeURIComponent(file)}" onerror="this.onerror=null;this.src='${esc(avatar)}'"></span>`;
+    // file: the captured version of this face for that ranking (looks change in place on the Lodestone);
+    // without one, the first captured version.
+    const local = file || "ls/" + avatar.split("?")[0].split("/").pop();
+    const src = "avatars/" + local.split("/").map(encodeURIComponent).join("/");
+    return `<span class="${cls}"><img loading="lazy" alt="" src="${src}" onerror="this.onerror=null;this.src='${esc(avatar)}'"></span>`;
   }
   if (region === "cn" && /^\d+-\d+-\d+$/.test(avatar || ""))
     return `<span class="${cls}"><img loading="lazy" alt="" src="avatars/cn/${avatar}.jpg"></span>`;
@@ -545,7 +548,7 @@ function render() {
     const name = e.lodestone_id
       ? `<a class="name" href="https://na.finalfantasyxiv.com/lodestone/character/${e.lodestone_id}/" target="_blank" rel="noopener" title="Open Lodestone profile" onclick="event.stopPropagation()">${esc(e.name)}<span class="ext" aria-hidden="true">↗</span></a>`
       : `<span class="name">${esc(e.name)}</span>`;
-    const who = `<div class="who">${face(region, e.avatar)}<div>${name}<span class="world">${esc(e.world)}${e.datacenter ? ` <span class="dc">[${esc(e.datacenter)}]</span>` : ""}</span></div></div>`;
+    const who = `<div class="who">${face(region, e.avatar, "md", e.avatar_file)}<div>${name}<span class="world">${esc(e.world)}${e.datacenter ? ` <span class="dc">[${esc(e.datacenter)}]</span>` : ""}</span></div></div>`;
     const podium = e.rank <= 3 ? `r${e.rank}` : "";
     const rank = podium ? `<span class="coin"><span>${e.rank}</span></span>` : e.rank;
     const score = `${fmt(e.score)}<span class="when">${fmtTime(e.score_time)}</span>`;
@@ -573,7 +576,7 @@ $("#search").oninput = () => {
     const res = await api(`/api/search?q=${encodeURIComponent(q)}`);
     $("#results").innerHTML = `<div class="card scroll"><table>
       <thead><tr><th>Name</th><th>World</th><th>Region</th><th>Seasons</th><th class="num">Best rank</th><th class="num">Best score</th><th class="num">Days ranked</th><th>Last seen</th></tr></thead>
-      <tbody id="res-rows">${res.length ? res.map(p => `<tr data-k="${esc(p.player_key)}"><td><div class="who">${face(p.region, p.avatar, "sm")}<span class="name">${esc(p.name)}</span></div></td>
+      <tbody id="res-rows">${res.length ? res.map(p => `<tr data-k="${esc(p.player_key)}"><td><div class="who">${face(p.region, p.avatar, "sm", p.avatar_file)}<span class="name">${esc(p.name)}</span></div></td>
         <td>${esc(p.world)}${p.datacenter ? ` <span class="dim">[${esc(p.datacenter)}]</span>` : ""}</td><td>${esc(regionLabel(p.region))}</td>
         <td>${esc(String(p.seasons ?? "").split(",").sort().join(", "))}</td>
         <td class="num">${p.best_rank}</td><td class="num">${fmt(p.best_score)}</td><td class="num">${p.days}</td><td>${p.last_seen}</td></tr>`).join("")
@@ -588,7 +591,9 @@ async function openPlayer(key, snapId) {
   const last = history[history.length - 1];
   const final = history.filter(h => h.kind === "final");
   $("#p-name").textContent = last.name;
-  $("#p-face").innerHTML = face(last.region, last.avatar, "lg");
+  // the face as captured for the ranking the popup was opened from (looks change over time)
+  const seen = history.find(h => h.snapshot_id === snapId) || last;
+  $("#p-face").innerHTML = face(seen.region, seen.avatar, "lg", seen.avatar_file);
   $("#p-sub").innerHTML = `${esc(last.world)}${last.datacenter ? ` [${esc(last.datacenter)}]` : ""} · ${esc(regionLabel(last.region))}`
     + final.map(f => ` · Season ${f.season} final: <b>#${f.rank}</b>`).join("")
     + (last.lodestone_id ? ` · <a href="https://na.finalfantasyxiv.com/lodestone/character/${last.lodestone_id}/" target="_blank" rel="noopener">Lodestone</a>` : "");

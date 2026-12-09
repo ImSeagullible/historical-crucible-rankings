@@ -8,7 +8,8 @@ SQLite database for historical viewing.
     python crucible.py serve             # browse history at http://localhost:8765
     python crucible.py export na out.csv # dump a region's full history to CSV
 
-Standard library only.
+Standard library only, plus Pillow (optional) to tell re-rendered Lodestone portraits apart from real
+appearance changes; without it any byte difference counts as a new look.
 """
 
 from __future__ import annotations
@@ -475,6 +476,16 @@ CREATE TABLE IF NOT EXISTS breakdown_links (  -- which capture was taken for whi
     breakdown_id   INTEGER NOT NULL REFERENCES breakdowns(id),
     PRIMARY KEY (snapshot_id, lodestone_id)
 );
+CREATE TABLE IF NOT EXISTS avatar_versions (  -- Lodestone faces: same URL path, picture replaced in place
+    name           TEXT NOT NULL,     -- the face's file name (stable for a character)
+    version        INTEGER NOT NULL,
+    sha            TEXT,              -- content hash of the stored file
+    look           TEXT,              -- perceptual hash: re-renders of the same look hash (nearly) the same
+    file           TEXT NOT NULL,     -- under data/avatars: ls/<name> for v1, ls/<stem>-v<n>.jpg after
+    stamp          TEXT,              -- the URL's ?number when this version was last confirmed
+    first_seen     TEXT NOT NULL,
+    PRIMARY KEY (name, version)
+);
 CREATE TABLE IF NOT EXISTS seasons (
     season        INTEGER PRIMARY KEY,
     start_utc     TEXT,
@@ -499,6 +510,9 @@ def connect() -> sqlite3.Connection:
             ALTER TABLE snapshots_new RENAME TO snapshots;
             COMMIT;
         """)
+    if "avatar_file" not in {r["name"] for r in conn.execute("PRAGMA table_info(entries)")}:
+        conn.execute("ALTER TABLE entries ADD COLUMN avatar_file TEXT")  # NULL: show ls/<name> (version 1)
+        conn.commit()
     if "reason" not in {r["name"] for r in conn.execute("PRAGMA table_info(breakdown_misses)")}:
         conn.execute("ALTER TABLE breakdown_misses ADD COLUMN reason TEXT")
         conn.commit()
@@ -880,8 +894,108 @@ def cmd_avatars(regions) -> int:
         if i % 200 == 0:
             log.info("Avatars: %d/%d done", i, len(todo))
         time.sleep(AVATAR_DELAY)
+    failures += refresh_lodestone_faces([r for r in regions if r in ("na", "eu", "jp", "oc")])
     log.info("Avatars: finished, %d failed", failures)
     return 1 if failures else 0
+
+
+LOOK_THRESHOLD = 12  # of 256 bits; measured: re-renders of an unchanged look differ by 0-11, real changes 20+
+
+
+def look_hash(data: bytes) -> str | None:
+    """Perceptual hash (16x16 difference hash) so a re-rendered but identical portrait isn't a new look.
+
+    Needs Pillow; without it returns None and only byte-identical images count as the same look.
+    """
+    try:
+        import io
+        from PIL import Image
+    except ImportError:
+        return None
+    im = Image.open(io.BytesIO(data)).convert("L").resize((17, 16), Image.LANCZOS)
+    px, bits = im.tobytes(), 0
+    for y in range(16):
+        for x in range(16):
+            bits = (bits << 1) | (px[y * 17 + x] > px[y * 17 + x + 1])
+    return f"{bits:064x}"
+
+
+def same_look(a: str | None, b: str | None) -> bool:
+    return a is not None and b is not None and bin(int(a, 16) ^ int(b, 16)).count("1") <= LOOK_THRESHOLD
+
+
+def refresh_lodestone_faces(regions) -> int:
+    """Catch appearance changes for characters on each region's newest ranking.
+
+    A Lodestone face keeps its URL path when the character's look changes (race change, new
+    glamour...); only the ?number after it moves. When that number differs from the last download,
+    fetch the picture again, and if it visibly changed keep it as a new version next to the old one
+    (the Lodestone also re-renders unchanged portraits; those are recognised by look_hash and skipped).
+    Each entry of the newest ranking records which version it showed, so older rankings keep the
+    look the player had at the time. At most one download per character per new ranking.
+    """
+    if not regions:
+        return 0
+    conn = connect()
+    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    marks = ",".join("?" * len(regions))
+    rows = conn.execute(
+        f"""SELECT e.rowid AS rid, e.avatar FROM entries e
+            WHERE e.avatar LIKE 'http%' AND e.snapshot_id IN (
+                SELECT s.id FROM snapshots s WHERE s.region IN ({marks}) AND s.id = (
+                    SELECT id FROM snapshots x WHERE x.region = s.region
+                    ORDER BY x.season DESC, x.ranking_date DESC, x.kind = 'final' DESC LIMIT 1))""",
+        list(regions)).fetchall()
+    by_face: dict[str, dict] = {}
+    for r in rows:
+        url = urllib.parse.urlparse(r["avatar"])
+        name = Path(url.path).name
+        if re.fullmatch(r"[\w.-]+\.(jpg|png)", name):
+            by_face.setdefault(name, {"url": r["avatar"], "stamp": url.query, "rids": []})["rids"].append(r["rid"])
+
+    downloads = changed = failures = 0
+    for name, face in by_face.items():
+        cur = conn.execute("SELECT * FROM avatar_versions WHERE name=? ORDER BY version DESC LIMIT 1",
+                           (name,)).fetchone()
+        old_file = AVATAR_DIR / "ls" / name
+        if cur is None and old_file.exists():  # an image from before versioning: call it version 1
+            old = old_file.read_bytes()
+            with conn:
+                conn.execute("INSERT INTO avatar_versions (name, version, sha, look, file, stamp, first_seen) "
+                             "VALUES (?,1,?,?,?,NULL,?)",
+                             (name, hashlib.sha256(old).hexdigest(), look_hash(old), f"ls/{name}", now))
+            cur = conn.execute("SELECT * FROM avatar_versions WHERE name=? AND version=1", (name,)).fetchone()
+        if cur is None or cur["stamp"] != face["stamp"]:
+            try:
+                data, _ = http_get(face["url"], binary=True)
+            except Exception as e:
+                failures += 1
+                log.warning("Avatar %s failed: %s", face["url"], e)
+                continue
+            downloads += 1
+            sha, look = hashlib.sha256(data).hexdigest(), look_hash(data)
+            with conn:
+                if cur is not None and (cur["sha"] == sha or same_look(cur["look"], look)):
+                    # same picture (or a re-render of it): just remember we've seen this number
+                    conn.execute("UPDATE avatar_versions SET stamp=? WHERE name=? AND version=?",
+                                 (face["stamp"], name, cur["version"]))
+                else:
+                    version = 1 if cur is None else cur["version"] + 1
+                    file = f"ls/{name}" if version == 1 else f"ls/{Path(name).stem}-v{version}{Path(name).suffix}"
+                    _save_bytes(AVATAR_DIR / file, data)
+                    conn.execute("INSERT INTO avatar_versions (name, version, sha, look, file, stamp, first_seen) "
+                                 "VALUES (?,?,?,?,?,?,?)", (name, version, sha, look, file, face["stamp"], now))
+                    changed += version > 1
+            cur = conn.execute("SELECT * FROM avatar_versions WHERE name=? ORDER BY version DESC LIMIT 1",
+                               (name,)).fetchone()
+            time.sleep(AVATAR_DELAY)
+        with conn:
+            conn.executemany("UPDATE entries SET avatar_file=? WHERE rowid=? AND avatar_file IS NOT ?",
+                             [(cur["file"], rid, cur["file"]) for rid in face["rids"]])
+    conn.close()
+    log.info("Avatars: checked %d Lodestone faces for appearance changes, %d re-downloaded, %d new looks",
+             len(by_face), downloads, changed)
+    return failures
 
 
 # --------------------------------------------------------------------------- #
@@ -953,7 +1067,11 @@ def q_final_all(conn, season: int) -> dict:
 
 def q_search(conn, term: str) -> list[dict]:
     rows = conn.execute(
-        """SELECT s.region, e.player_key, e.name, e.world, e.datacenter, MAX(e.avatar) AS avatar,
+        """SELECT s.region, e.player_key, e.name, e.world, e.datacenter,
+                  (SELECT e2.avatar FROM entries e2 JOIN snapshots s2 ON s2.id = e2.snapshot_id
+                    WHERE e2.player_key = e.player_key ORDER BY s2.ranking_date DESC, s2.id DESC LIMIT 1) AS avatar,
+                  (SELECT e2.avatar_file FROM entries e2 JOIN snapshots s2 ON s2.id = e2.snapshot_id
+                    WHERE e2.player_key = e.player_key ORDER BY s2.ranking_date DESC, s2.id DESC LIMIT 1) AS avatar_file,
                   MIN(e.rank) AS best_rank, MAX(e.score) AS best_score,
                   SUM(s.kind = 'daily') AS days, MAX(s.ranking_date) AS last_seen,
                   GROUP_CONCAT(DISTINCT s.season) AS seasons
@@ -967,8 +1085,8 @@ def q_search(conn, term: str) -> list[dict]:
 
 def q_player(conn, key: str) -> dict:
     rows = conn.execute(
-        """SELECT s.region, s.ranking_date, s.season, s.kind, e.rank, e.score, e.score_time,
-                  e.name, e.world, e.datacenter, e.lodestone_id, e.avatar
+        """SELECT s.id AS snapshot_id, s.region, s.ranking_date, s.season, s.kind, e.rank, e.score, e.score_time,
+                  e.name, e.world, e.datacenter, e.lodestone_id, e.avatar, e.avatar_file
            FROM entries e JOIN snapshots s ON s.id = e.snapshot_id
            WHERE e.player_key = ? ORDER BY s.ranking_date, s.kind = 'final'""",
         (key,),
