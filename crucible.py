@@ -620,7 +620,7 @@ def cmd_scrape(regions: list[str]) -> int:
 
 LODESTONE_REGIONS = ("na", "eu", "jp", "oc")
 CHARACTER_RANKING_URL = "https://na.finalfantasyxiv.com/lodestone/character/{}/ranking/"
-HIDDEN_RECHECK = timedelta(days=7)
+HIDDEN_RECHECK = timedelta(days=2)  # a player who makes their standings public is picked up within ~2 days
 
 
 def parse_breakdown(page: str) -> dict | None:

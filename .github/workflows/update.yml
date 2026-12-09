@@ -41,7 +41,7 @@ concurrency:
 jobs:
   update:
     runs-on: ubuntu-latest
-    timeout-minutes: 90   # a normal run takes a few minutes; the weekly hidden-profile re-check ~30
+    timeout-minutes: 90   # a normal run takes a few minutes; the every-2-days hidden-profile re-check ~30-40
     env:
       GH_TOKEN: ${{ github.token }}
     steps:

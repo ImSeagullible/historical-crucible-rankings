@@ -55,7 +55,7 @@ The data files are `.js`, not `.json`, because browsers block `fetch()` for page
 
 ## Notes
 
-- **Data sources:** NA/EU/JP/OC come from the Lodestone (top 300, with character IDs). KR comes from ff14.co.kr. CN comes from the ff14act.web.sdo.com API. Only Lodestone characters have score breakdowns, and only when the player's standings page is public. About 6% are.
+- **Data sources:** NA/EU/JP/OC come from the Lodestone (top 300, with character IDs). KR comes from ff14.co.kr. CN comes from the ff14act.web.sdo.com API. Only Lodestone characters have score breakdowns, and only when the player's standings page is public. About 6% are. Public players are captured with each new ranking. Hidden players are re-checked every 2 days, so someone who makes their standings public shows up within about 2 days.
 - **Seasons:** each region's final standings are saved once when a season ends. When a new season starts, scores carried over from the previous season are ignored.
 - **`data/` stays local.** The database and headshot originals live on the machine that runs the scraper. Only `docs/` needs to be pushed.
 - **`crucible.py serve`** belongs to the original live-server version and doesn't work with this page. Open `docs/index.html` instead.
