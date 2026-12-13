@@ -106,8 +106,10 @@ def build() -> int:
     shards: dict[int, dict] = {}
     for key in sorted({p["player_key"] for p in index}):  # sorted: set order changes run to run
         shards.setdefault(fnv1a(key) % PLAYER_SHARDS, {})[key] = crucible.q_player(conn, key)["history"]
-    for n, data in sorted(shards.items()):
-        write_json(API / "players" / f"{n}.json", data)
+    # Write every shard, even empty ones, so a file that fails to load in the browser is always an error
+    # (and never mistaken for "this player has no data").
+    for n in range(PLAYER_SHARDS):
+        write_json(API / "players" / f"{n}.json", shards.get(n, {}))
 
     ids = [r[0] for r in conn.execute(
         "SELECT lodestone_id FROM breakdowns UNION SELECT lodestone_id FROM breakdown_misses ORDER BY 1")]
@@ -115,8 +117,8 @@ def build() -> int:
     for lid in ids:
         bd_shards.setdefault(fnv1a(lid) % BREAKDOWN_SHARDS, {})[lid] = {
             "breakdowns": crucible.q_breakdowns(conn, lid), "miss": crucible.q_breakdown_miss(conn, lid)}
-    for n, data in sorted(bd_shards.items()):
-        write_json(API / "breakdowns" / f"{n}.json", data)
+    for n in range(BREAKDOWN_SHARDS):
+        write_json(API / "breakdowns" / f"{n}.json", bd_shards.get(n, {}))
     conn.close()
 
     copied = copy_tree(ROOT / "assets", SITE / "assets")
