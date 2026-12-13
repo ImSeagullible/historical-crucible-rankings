@@ -86,7 +86,17 @@ jobs:
       - name: Save database to the release
         # Even if the build or push failed, keep whatever new data was scraped.
         if: always() && hashFiles('data/crucible.db') != ''
-        run: gh release upload data data/crucible.db --clobber
+        run: |
+          gh release upload data data/crucible.db --clobber
+          # Dated backup: one per day (later runs that day replace it), to fall back on if something breaks.
+          day="crucible-$(date -u +%F).db"
+          cp data/crucible.db "$day"
+          gh release upload data "$day" --clobber
+          # Keep the 30 most recent days, plus the 1st of every month for good.
+          gh release view data --json assets --jq '.assets[].name' \
+            | grep -E '^crucible-[0-9]{4}-[0-9]{2}-[0-9]{2}\.db$' | sort -r \
+            | tail -n +31 | grep -v -- '-01\.db$' \
+            | while read -r old; do gh release delete-asset data "$old" --yes; done || true   # housekeeping; never fail the run over it
 
       - name: Keep logs and raw pages (14 days)
         if: always()
