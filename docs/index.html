@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Historical Crucible Rankings</title>
 <link rel="icon" href="assets/ui/job-bst.png">
+<link rel="preload" as="image" href="assets/ui/window-shop.png">
+<link rel="preload" as="image" href="assets/ui/window-hud.png">
+<link rel="preload" as="image" href="assets/ui/window-note.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500&family=Noto+Sans:wght@400;600;700&display=swap" rel="stylesheet">
@@ -53,6 +56,7 @@ a { color: var(--title); }
   border-image-width: calc(228px * var(--frame-scale)) calc(248px * var(--frame-scale))
                       calc(220px * var(--frame-scale)) calc(248px * var(--frame-scale));
   padding: 1.5rem 1.7rem 1.7rem;
+  background: var(--paper) content-box;  /* readable even before the frame image has loaded */
 }
 @media (max-width: 640px) { .window { padding: 28px 26px 30px; } .window.paper { padding: 22px 22px 24px; } }
 
@@ -351,12 +355,13 @@ async function api(path) {
     }
     case "/api/player": {
       const key = q.get("key"), {shards} = await getJSON("api/overview.json");
-      const shard = await getJSON(`api/players/${shardOf(key, shards.players)}.json`).catch(() => ({}));
+      // Every shard file exists (build.py writes empty ones), so a failed load is a real error: let it throw.
+      const shard = await getJSON(`api/players/${shardOf(key, shards.players)}.json`);
       return {player_key: key, history: shard[key] || []};
     }
     case "/api/breakdowns": {
       const id = q.get("id"), {shards} = await getJSON("api/overview.json");
-      const shard = await getJSON(`api/breakdowns/${shardOf(id, shards.breakdowns)}.json`).catch(() => ({}));
+      const shard = await getJSON(`api/breakdowns/${shardOf(id, shards.breakdowns)}.json`);
       return shard[id] || {breakdowns: [], miss: null};
     }
     default: return getJSON(u.pathname.slice(1)); // e.g. avatars/kr/icons.json
@@ -372,7 +377,7 @@ for (const d of [dlg, disc]) {
   d.addEventListener("mousedown", e => { pressedBackdrop = e.target === d; });
   d.addEventListener("click", e => { if (pressedBackdrop && e.target === d) d.close(); });
 }
-dlg.addEventListener("close", () => { openKey = null; writeHash(); });
+dlg.addEventListener("close", () => { openKey = null; openToken++; writeHash(); });
 
 let ov = null;                                   // /api/overview
 let krIcons = null;                              // KR portrait sprite offsets (data/avatars/kr/icons.json)
@@ -414,7 +419,7 @@ function writeHash() {
   history.replaceState(null, "", `#s=${state.season}&r=${state.region}` + (state.view ? `&v=${state.view}` : "")
     + (dlg.open && openKey ? `&p=${encodeURIComponent(openKey)}` : ""));
 }
-let openKey = null;
+let openKey = null, openToken = 0;
 
 async function init() {
   [ov, krIcons] = await Promise.all([api("/api/overview"), api("avatars/kr/icons.json").catch(() => null)]);
@@ -586,8 +591,32 @@ $("#search").oninput = () => {
 };
 
 async function openPlayer(key, snapId) {
-  const {history} = await api(`/api/player?key=${encodeURIComponent(key)}`);
-  if (!history.length) return;
+  // Show the popup straight away: when GitHub Pages is slow the data can take a few seconds, and a
+  // click that seemed to do nothing invites more clicks.
+  const token = ++openToken;
+  openKey = key;
+  $("#p-name").textContent = "Loading…";
+  $("#p-sub").textContent = "";
+  $("#p-face").innerHTML = "";
+  $("#bd").innerHTML = `<div class="bd-note">Loading…</div>`;
+  $("#c-rank").innerHTML = $("#c-score").innerHTML = $("#p-rows").innerHTML = "";
+  if (!dlg.open) dlg.showModal();
+  writeHash();
+  // Start the breakdown download in parallel; renderBreakdownShell() reuses the same request.
+  if (key.startsWith("ls:")) api(`/api/breakdowns?id=${encodeURIComponent(key.slice(3))}`).catch(() => {});
+
+  let history;
+  try {
+    ({history} = await api(`/api/player?key=${encodeURIComponent(key)}`));
+  } catch (e) {
+    if (token === openToken) {
+      $("#p-name").textContent = "Couldn't load this player. Close and try again.";
+      $("#bd").innerHTML = "";
+    }
+    return;
+  }
+  if (token !== openToken) return;  // closed, or another player opened meanwhile
+  if (!history.length) { $("#p-name").textContent = "No history found for this player."; return; }
   const last = history[history.length - 1];
   const final = history.filter(h => h.kind === "final");
   $("#p-name").textContent = last.name;
@@ -608,9 +637,6 @@ async function openPlayer(key, snapId) {
     <td>${h.ranking_date} ${h.kind === "final" ? `<span class="badge">FINAL</span>` : ""}</td><td>${esc(h.region.toUpperCase())}</td>
     <td class="num">${h.rank}</td><td class="num">${fmt(h.score)}</td><td class="dim">${fmtTime(h.score_time)}</td></tr>`).join("");
   renderBreakdownShell(last, snapId);
-  openKey = key;
-  if (!dlg.open) dlg.showModal();
-  writeHash();
 }
 
 // ---- Lodestone score breakdowns -------------------------------------------------
@@ -631,7 +657,12 @@ async function renderBreakdownShell(player, snapId) {
   }
   bdChar = player.lodestone_id; bdSnap = snapId || null;
   box.innerHTML = `<div class="bd-note">Loading score breakdown…</div>`;
-  const res = await api(`/api/breakdowns?id=${bdChar}`);
+  let res;
+  try { res = await api(`/api/breakdowns?id=${bdChar}`); }
+  catch (e) {
+    if (player.lodestone_id === bdChar) box.innerHTML = `<div class="bd-note">Couldn't load the score breakdown. Close and reopen to try again.</div>`;
+    return;
+  }
   if (player.lodestone_id !== bdChar) return;
   bdList = res.breakdowns; bdMiss = res.miss;
   drawBreakdown(bdSnap ? bdList.findIndex(b => b.snapshots.some(s => s.snapshot_id === bdSnap)) : 0);
