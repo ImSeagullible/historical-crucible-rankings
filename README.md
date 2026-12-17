@@ -14,7 +14,7 @@ python update.py --no-push    # commit locally, don't push
 python update.py --no-scrape  # rebuild and publish what's already in data/
 ```
 
-GitHub Actions runs it on a schedule (`.github/workflows/update.yml`): hourly from 08:17 to 14:17 UTC (3:17 to 9:17 AM US Eastern), plus 02:17 and 20:17 UTC. Korea posts its new ranking around 06:00 UTC, but the Lodestone and China post somewhere between about 08:40 and 14:00 UTC, so most runs fall in that window. GitHub often starts scheduled runs late or skips them, so there are several chances each day. To run it on demand, go to Actions → Update rankings → Run workflow.
+GitHub Actions runs it on a schedule (`.github/workflows/update.yml`): at 8 AM, 10 AM and 4 PM US Eastern (13:00, 15:00 and 21:00 UTC). Korea posts its new ranking around 06:00 UTC, but the Lodestone and China post somewhere between about 08:40 and 14:00 UTC. GitHub sometimes starts scheduled runs late or skips one. To run it on demand, go to Actions → Update rankings → Run workflow.
 
 `install_task.ps1` is the older alternative of running it from a Windows PC every 4 hours. Don't use it together with the Actions workflow, because both would push.
 

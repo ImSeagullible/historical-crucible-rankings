@@ -8,12 +8,10 @@ name: Update rankings
 
 on:
   schedule:
-    # Times are UTC. Korea posts its new ranking around 06:00 UTC, but the Lodestone and China post
-    # later, somewhere between ~08:40 and 14:00 UTC (observed Dec 2026). So: hourly through that window
-    # (3:17-9:17 AM US Eastern), plus two spare runs (3:17 PM and 9:17 PM Eastern) for late updates.
-    # GitHub often starts scheduled runs late or skips them, hence the many chances; ":17" avoids the
-    # busy top of the hour. A run with nothing new takes about a minute and commits nothing.
-    - cron: "17 2,8-14,20 * * *"
+    # 8 AM, 10 AM and 4 PM US Eastern (standard time; an hour later in clock time during daylight
+    # saving, since cron runs on UTC). Korea posts its ranking around 06:00 UTC; the Lodestone and
+    # China post later, between ~08:40 and 14:00 UTC. GitHub may start scheduled runs late or skip one.
+    - cron: "0 13,15,21 * * *"
   workflow_dispatch:
     inputs:
       scrape:
