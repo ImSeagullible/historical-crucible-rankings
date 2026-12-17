@@ -14,7 +14,9 @@ python update.py --no-push    # commit locally, don't push
 python update.py --no-scrape  # rebuild and publish what's already in data/
 ```
 
-`install_task.ps1` schedules it every 4 hours (1:30, 5:30, 9:30 AM/PM local time) as the "Historical Crucible Rankings" task. Run it with `-Remove` to uninstall. Results go to `data/scrape.log`.
+GitHub Actions runs it on a schedule (`.github/workflows/update.yml`): hourly from 08:17 to 14:17 UTC (3:17 to 9:17 AM US Eastern), plus 02:17 and 20:17 UTC. Korea posts its new ranking around 06:00 UTC, but the Lodestone and China post somewhere between about 08:40 and 14:00 UTC, so most runs fall in that window. GitHub often starts scheduled runs late or skips them, so there are several chances each day. To run it on demand, go to Actions → Update rankings → Run workflow.
+
+`install_task.ps1` is the older alternative of running it from a Windows PC every 4 hours. Don't use it together with the Actions workflow, because both would push.
 
 **When something fails:**
 - One region failing (maintenance, a site down, a page missing partway through) doesn't stop the others. That region is logged, everything else is built and pushed, and the next run tries it again. Each site shows a ranking for about 24 hours, so there are several chances to catch every day.
